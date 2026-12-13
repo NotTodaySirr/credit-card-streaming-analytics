@@ -1,0 +1,53 @@
+# --- Secrets & Local Environment (NEVER commit) ---
+.env
+.env.*
+!.env.example
+*.secret
+*.pem
+*.key
+secrets/
+
+# --- Raw / Large Datasets & Local Checkpoints ---
+data/raw/*
+!data/raw/.gitkeep
+checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# --- Airflow Runtime Artifacts ---
+airflow/logs/*
+!airflow/logs/.gitkeep
+airflow/airflow.db
+airflow/webserver_config.py
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# --- Logs & Temp Files ---
+*.log
+*.tmp
+tmp/
+
+# --- Power BI Temp / Cache ---
+*.pbix.tmp
+*.pbit.tmp
+
+# --- IDE & OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

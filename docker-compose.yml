@@ -1,0 +1,288 @@
+# =============================================================================
+# CSC17106 (HD10) - Credit Card Real-Time Streaming & Analytics Stack
+# Shared Docker Compose configuration for TV1, TV2, TV3, TV4
+#
+# Quick start:
+#   1. Copy .env.example to .env and set local passwords/secrets.
+#   2. Start full stack:   docker compose --profile all up -d
+#   3. Or start a subset:  docker compose --profile kafka --profile hdfs up -d
+# =============================================================================
+
+x-airflow-common: &airflow-common
+  image: apache/airflow:2.10.4-python3.11
+  env_file:
+    - path: .env
+      required: false
+  environment: &airflow-common-env
+    TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: ${TZ:-Asia/Ho_Chi_Minh}
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-postgres:5432/${AIRFLOW_DB_NAME:-airflow}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:-change-me-in-local-env}
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - ./airflow/plugins:/opt/airflow/plugins
+    - ./spark:/opt/project/spark
+    - ./schemas:/opt/project/schemas:ro
+  networks:
+    - odap-net
+
+services:
+  # ---------------------------------------------------------------------------
+  # 1. Apache Kafka (KRaft mode - single broker + controller, no ZooKeeper)
+  # ---------------------------------------------------------------------------
+  kafka:
+    image: apache/kafka:3.8.1
+    container_name: odap-kafka
+    hostname: kafka
+    profiles: ["kafka", "all"]
+    restart: unless-stopped
+    ports:
+      - "${KAFKA_HOST_PORT:-9092}:9092"
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-MkU3OEVBNTcwNTJENDM2Qk}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    volumes:
+      - kafka_data:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    networks:
+      - odap-net
+
+  # ---------------------------------------------------------------------------
+  # 2. Apache Hadoop HDFS (NameNode + DataNode)
+  # ---------------------------------------------------------------------------
+  namenode:
+    image: apache/hadoop:3.3.6
+    container_name: odap-namenode
+    hostname: namenode
+    profiles: ["hdfs", "all"]
+    restart: unless-stopped
+    command: ["hdfs", "namenode"]
+    ports:
+      - "${HDFS_WEBHDFS_PORT:-9870}:9870"
+      - "${HDFS_IPC_PORT:-9000}:9000"
+    env_file:
+      - ./infra/hadoop/hadoop.env
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      ENSURE_NAMENODE_DIR: /tmp/hadoop-hadoop/dfs/name
+    volumes:
+      - namenode_data:/tmp/hadoop-hadoop/dfs/name
+      - ./data:/opt/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9870/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    networks:
+      - odap-net
+
+  datanode:
+    image: apache/hadoop:3.3.6
+    container_name: odap-datanode
+    hostname: datanode
+    profiles: ["hdfs", "all"]
+    restart: unless-stopped
+    command: ["hdfs", "datanode"]
+    ports:
+      - "${HDFS_DATANODE_HTTP_PORT:-9864}:9864"
+      - "${HDFS_DATANODE_DATA_PORT:-9866}:9866"
+    env_file:
+      - ./infra/hadoop/hadoop.env
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - datanode_data:/tmp/hadoop-hadoop/dfs/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+    networks:
+      - odap-net
+
+  # ---------------------------------------------------------------------------
+  # 3. Apache Spark 3.5.4 (PySpark Master + Worker)
+  # ---------------------------------------------------------------------------
+  spark-master:
+    image: apache/spark:3.5.4-python3
+    container_name: odap-spark-master
+    hostname: spark-master
+    profiles: ["spark", "all"]
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "${SPARK_MASTER_UI_PORT:-8080}:8080"
+      - "${SPARK_MASTER_PORT:-7077}:7077"
+      - "${SPARK_APP_UI_PORT:-4040}:4040"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      HADOOP_USER_NAME: hadoop
+    volumes:
+      - ./spark:/opt/spark-apps
+      - ./schemas:/opt/schemas:ro
+      - ./data:/opt/spark-data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+    networks:
+      - odap-net
+
+  spark-worker:
+    image: apache/spark:3.5.4-python3
+    container_name: odap-spark-worker
+    hostname: spark-worker
+    profiles: ["spark", "all"]
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - spark://spark-master:7077
+      - --webui-port
+      - "8081"
+      - --cores
+      - "${SPARK_WORKER_CORES:-2}"
+      - --memory
+      - "${SPARK_WORKER_MEMORY:-2g}"
+    ports:
+      - "${SPARK_WORKER_UI_PORT:-8082}:8081"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      HADOOP_USER_NAME: hadoop
+    volumes:
+      - ./spark:/opt/spark-apps
+      - ./schemas:/opt/schemas:ro
+      - ./data:/opt/spark-data
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    networks:
+      - odap-net
+
+  # ---------------------------------------------------------------------------
+  # 4. Apache Airflow 2.10.4 (LocalExecutor + PostgreSQL 16)
+  # ---------------------------------------------------------------------------
+  airflow-postgres:
+    image: postgres:16-alpine
+    container_name: odap-airflow-postgres
+    hostname: airflow-postgres
+    profiles: ["airflow", "all"]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      POSTGRES_USER: ${AIRFLOW_DB_USER:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_DB: ${AIRFLOW_DB_NAME:-airflow}
+    volumes:
+      - airflow_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER:-airflow} -d ${AIRFLOW_DB_NAME:-airflow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - odap-net
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: odap-airflow-init
+    profiles: ["airflow", "all"]
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username "${AIRFLOW_ADMIN_USER:-admin}" \
+          --password "${AIRFLOW_ADMIN_PASSWORD:-admin}" \
+          --firstname "ODAP" \
+          --lastname "Admin" \
+          --role "Admin" \
+          --email "${AIRFLOW_ADMIN_EMAIL:-admin@example.com}" || true
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: odap-airflow-webserver
+    hostname: airflow-webserver
+    profiles: ["airflow", "all"]
+    restart: unless-stopped
+    command: webserver
+    ports:
+      - "${AIRFLOW_UI_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: odap-airflow-scheduler
+    hostname: airflow-scheduler
+    profiles: ["airflow", "all"]
+    restart: unless-stopped
+    command: scheduler
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  kafka_data:
+  namenode_data:
+  datanode_data:
+  airflow_postgres_data:
+
+networks:
+  odap-net:
+    name: odap-net
+    driver: bridge
