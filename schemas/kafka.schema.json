@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HD10 POS Kafka value v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "User", "Card", "Year", "Month", "Day", "Time", "Amount", "Use Chip",
+    "Merchant Name", "Merchant City", "Merchant State", "Zip", "MCC",
+    "Errors?", "Is Fraud?"
+  ],
+  "properties": {
+    "User": { "type": "string" },
+    "Card": { "type": "string" },
+    "Year": { "type": "string" },
+    "Month": { "type": "string" },
+    "Day": { "type": "string" },
+    "Time": { "type": "string" },
+    "Amount": { "type": "string" },
+    "Use Chip": { "type": "string" },
+    "Merchant Name": { "type": "string" },
+    "Merchant City": { "type": "string" },
+    "Merchant State": { "type": "string" },
+    "Zip": { "type": "string" },
+    "MCC": { "type": "string" },
+    "Errors?": { "type": "string" },
+    "Is Fraud?": { "type": "string" }
+  }
+}

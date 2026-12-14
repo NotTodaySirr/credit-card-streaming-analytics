@@ -1,0 +1,11 @@
+{
+  "type": "struct",
+  "fields": [
+    { "name": "card", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "transaction_date", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "transaction_time", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "merchant_name", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "merchant_city", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "amount_vnd", "type": "decimal(28,0)", "nullable": false, "metadata": {} }
+  ]
+}
