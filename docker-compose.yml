@@ -88,10 +88,11 @@ services:
       - ./infra/hadoop/hadoop.env
     environment:
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
-      ENSURE_NAMENODE_DIR: /tmp/hadoop-hadoop/dfs/name
+      ENSURE_NAMENODE_DIR: /data/name
     volumes:
-      - namenode_data:/tmp/hadoop-hadoop/dfs/name
+      - namenode_data:/data
       - ./data:/opt/data
+      - ./infra/hadoop:/opt/hadoop-scripts:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:9870/ >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -116,7 +117,7 @@ services:
     environment:
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
     volumes:
-      - datanode_data:/tmp/hadoop-hadoop/dfs/data
+      - datanode_data:/data
     depends_on:
       namenode:
         condition: service_healthy
@@ -155,6 +156,7 @@ services:
       - ./spark:/opt/spark-apps
       - ./schemas:/opt/schemas:ro
       - ./data:/opt/spark-data
+      - ./tests:/opt/tests:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/ >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -192,6 +194,7 @@ services:
       - ./spark:/opt/spark-apps
       - ./schemas:/opt/schemas:ro
       - ./data:/opt/spark-data
+      - ./tests:/opt/tests:ro
     depends_on:
       spark-master:
         condition: service_healthy

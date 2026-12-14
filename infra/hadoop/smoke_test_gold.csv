@@ -1,0 +1,7 @@
+merchant_name,period_type,period_value,total_amount_vnd,tx_count
+Smoke Test Coffee,day,14/12/2026,2500000,2
+Smoke Test Market,day,14/12/2026,5000000,1
+Smoke Test Coffee,month,12/2026,2500000,2
+Smoke Test Market,month,12/2026,5000000,1
+Smoke Test Coffee,year,2026,2500000,2
+Smoke Test Market,year,2026,5000000,1
