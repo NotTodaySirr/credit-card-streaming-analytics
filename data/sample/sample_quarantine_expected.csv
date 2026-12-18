@@ -1,0 +1,8 @@
+case_id,expected_reason,source_format,merchant_name,merchant_city,amount_raw,errors_raw,is_fraud_raw,notes
+fraud_csv,FRAUD,csv,-8194607650924472520,ONLINE,$287.13,,Yes,Valid CSV row flagged as fraud
+pos_error_csv_multiple_reasons,POS_ERROR,csv,-4500542936415012428,La Verne,$10.45,"Bad PIN,Insufficient Balance",No,Quoted CSV Errors? with comma
+fraud_synthetic_takes_priority_over_pos_error,FRAUD,csv,-727612092139916043,Monterey Park,$99.00,Bad PIN,YES,Fraud takes precedence over POS_ERROR
+invalid_synthetic_calendar_date,INVALID_RECORD,csv,-727612092139916043,Monterey Park,$99.00,,No,Non-existent calendar date 2002-09-31
+invalid_synthetic_amount,INVALID_RECORD,csv,-727612092139916043,Monterey Park,$abc,,No,Non-numeric Amount field
+invalid_synthetic_missing_keys,INVALID_RECORD,kafka_json,,,,,,JSON object missing required Kafka keys ({"Card":"0"})
+invalid_synthetic_json_syntax,MALFORMED_JSON,kafka_raw,,,,,,Truncated/unparseable JSON payload ({"Card":)
