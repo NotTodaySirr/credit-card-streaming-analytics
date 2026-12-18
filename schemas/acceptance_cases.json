@@ -1,0 +1,106 @@
+{
+  "usd_vnd_rate": 25000,
+  "cases": [
+    {
+      "id": "success_csv_first_row",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"1","Time":"06:21","Amount":"$134.09","Use Chip":"Swipe Transaction","Merchant Name":"3527213246127876953","Merchant City":"La Verne","Merchant State":"CA","Zip":"91750.0","MCC":"5300","Errors?":"","Is Fraud?":"No"},
+      "expected_silver": ["0","01/09/2002","06:21:00","3527213246127876953","La Verne",3352250]
+    },
+    {
+      "id": "success_csv_second_row",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"1","Time":"06:42","Amount":"$38.48","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":"","Is Fraud?":"No"},
+      "expected_silver": ["0","01/09/2002","06:42:00","-727612092139916043","Monterey Park",962000]
+    },
+    {
+      "id": "success_synthetic_same_merchant_day",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"1","Time":"06:45:07","Amount":"1.00","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":" ","Is Fraud?":" no "},
+      "expected_silver": ["0","01/09/2002","06:45:07","-727612092139916043","Monterey Park",25000]
+    },
+    {
+      "id": "success_csv_next_day",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"2","Time":"06:22","Amount":"$120.34","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":"","Is Fraud?":"No"},
+      "expected_silver": ["0","02/09/2002","06:22:00","-727612092139916043","Monterey Park",3008500]
+    },
+    {
+      "id": "success_csv_next_month",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"10","Day":"1","Time":"06:56","Amount":"$30.90","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":"","Is Fraud?":"No"},
+      "expected_silver": ["0","01/10/2002","06:56:00","-727612092139916043","Monterey Park",772500]
+    },
+    {
+      "id": "success_csv_next_year",
+      "value": {"User":"0","Card":"0","Year":"2003","Month":"1","Day":"3","Time":"05:32","Amount":"$123.66","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":"","Is Fraud?":"No"},
+      "expected_silver": ["0","03/01/2003","05:32:00","-727612092139916043","Monterey Park",3091500]
+    },
+    {
+      "id": "success_csv_online_blank_state_zip",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"5","Time":"20:41","Amount":"$53.91","Use Chip":"Online Transaction","Merchant Name":"-9092677072201095172","Merchant City":"ONLINE","Merchant State":"","Zip":"","MCC":"4900","Errors?":"","Is Fraud?":"No"},
+      "expected_silver": ["0","05/09/2002","20:41:00","-9092677072201095172","ONLINE",1347750]
+    },
+    {
+      "id": "success_csv_negative_amount",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"11","Time":"13:17","Amount":"$-99.00","Use Chip":"Swipe Transaction","Merchant Name":"2027553650310142703","Merchant City":"Mira Loma","Merchant State":"CA","Zip":"91752.0","MCC":"5541","Errors?":"","Is Fraud?":"No"},
+      "expected_silver": ["0","11/09/2002","13:17:00","2027553650310142703","Mira Loma",-2475000]
+    },
+    {
+      "id": "fraud_csv",
+      "value": {"User":"0","Card":"0","Year":"2015","Month":"11","Day":"15","Time":"12:55","Amount":"$287.13","Use Chip":"Online Transaction","Merchant Name":"-8194607650924472520","Merchant City":"ONLINE","Merchant State":"","Zip":"","MCC":"3001","Errors?":"","Is Fraud?":"Yes"},
+      "expected_quarantine": "FRAUD"
+    },
+    {
+      "id": "pos_error_csv_multiple_reasons",
+      "value": {"User":"0","Card":"0","Year":"2003","Month":"12","Day":"28","Time":"12:54","Amount":"$10.45","Use Chip":"Swipe Transaction","Merchant Name":"-4500542936415012428","Merchant City":"La Verne","Merchant State":"CA","Zip":"91750.0","MCC":"5814","Errors?":"Bad PIN,Insufficient Balance","Is Fraud?":"No"},
+      "expected_quarantine": "POS_ERROR"
+    },
+    {
+      "id": "fraud_synthetic_takes_priority_over_pos_error",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"1","Time":"06:46","Amount":"$99.00","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":"Bad PIN","Is Fraud?":"YES"},
+      "expected_quarantine": "FRAUD"
+    },
+    {
+      "id": "invalid_synthetic_calendar_date",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"31","Time":"06:47","Amount":"$99.00","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":"","Is Fraud?":"No"},
+      "expected_quarantine": "INVALID_RECORD"
+    },
+    {
+      "id": "invalid_synthetic_amount",
+      "value": {"User":"0","Card":"0","Year":"2002","Month":"9","Day":"1","Time":"06:48","Amount":"$abc","Use Chip":"Swipe Transaction","Merchant Name":"-727612092139916043","Merchant City":"Monterey Park","Merchant State":"CA","Zip":"91754.0","MCC":"5411","Errors?":"","Is Fraud?":"No"},
+      "expected_quarantine": "INVALID_RECORD"
+    },
+    {
+      "id": "invalid_synthetic_missing_keys",
+      "value": {"Card":"0"},
+      "expected_quarantine": "INVALID_RECORD"
+    },
+    {
+      "id": "invalid_synthetic_json_syntax",
+      "raw_value": "{\"Card\":",
+      "expected_quarantine": "MALFORMED_JSON"
+    }
+  ],
+  "expected_counts": {
+    "input": 15,
+    "silver": 8,
+    "quarantine": {"FRAUD":2,"POS_ERROR":1,"INVALID_RECORD":3,"MALFORMED_JSON":1},
+    "gold_rows": {"day":7,"month":6,"year":5}
+  },
+  "expected_gold": [
+    ["day","2002-09-01","-727612092139916043",987000,2],
+    ["day","2002-09-01","3527213246127876953",3352250,1],
+    ["day","2002-09-02","-727612092139916043",3008500,1],
+    ["day","2002-09-05","-9092677072201095172",1347750,1],
+    ["day","2002-09-11","2027553650310142703",-2475000,1],
+    ["day","2002-10-01","-727612092139916043",772500,1],
+    ["day","2003-01-03","-727612092139916043",3091500,1],
+    ["month","2002-09-01","-727612092139916043",3995500,3],
+    ["month","2002-09-01","-9092677072201095172",1347750,1],
+    ["month","2002-09-01","2027553650310142703",-2475000,1],
+    ["month","2002-09-01","3527213246127876953",3352250,1],
+    ["month","2002-10-01","-727612092139916043",772500,1],
+    ["month","2003-01-01","-727612092139916043",3091500,1],
+    ["year","2002-01-01","-727612092139916043",4768000,4],
+    ["year","2002-01-01","-9092677072201095172",1347750,1],
+    ["year","2002-01-01","2027553650310142703",-2475000,1],
+    ["year","2002-01-01","3527213246127876953",3352250,1],
+    ["year","2003-01-01","-727612092139916043",3091500,1]
+  ]
+}

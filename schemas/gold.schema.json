@@ -1,0 +1,10 @@
+{
+  "type": "struct",
+  "fields": [
+    { "name": "period_grain", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "period_start", "type": "date", "nullable": false, "metadata": {} },
+    { "name": "merchant_name", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "total_amount_vnd", "type": "decimal(38,0)", "nullable": false, "metadata": {} },
+    { "name": "transaction_count", "type": "long", "nullable": false, "metadata": {} }
+  ]
+}

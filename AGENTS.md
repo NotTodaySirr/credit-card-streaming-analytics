@@ -49,6 +49,8 @@ credit-card-streaming-analytics/
 
 ## 2. Member Ownership & Module Boundaries
 
+For new task branches, use `feature/<task-code>-<short-task-name>`. Write the short task name in lowercase with hyphens between words, for example `feature/S1-02-kafka-silver-gold-schema`. Git branch names cannot contain spaces.
+
 Always ask or check which member you are assisting. Stay inside that member's folders unless the user explicitly asks to modify shared infrastructure or another module.
 
 | Member | Primary Folders | Sprint Tasks | Core Responsibility |
