@@ -1,6 +1,8 @@
 # BÁO CÁO ĐỒ ÁN MÔN HỌC — CSC17106 (HD10)
 ## Hệ thống Xử lý & Phân tích Dữ liệu Giao dịch Thẻ Tín dụng Thời gian thực
 
+> **Trạng thái: BẢN NHÁP (WIP — Chưa hoàn thiện 100%).** Các mục đánh dấu `[TODO]` đang chờ kết quả chạy thật và minh chứng từ `S1-05`, `S1-07`, `S1-08/09`, `S1-11/14/15`, `S1-12`, `S1-13`, `S1-16/17`. Xem danh sách chi tiết các điểm còn dang dở tại [`docs/tv3-pending-status.md`](./tv3-pending-status.md).
+
 - **Môn học:** CSC17106 – Xử lý phân tích dữ liệu trực tuyến
 - **Mã đề:** HD10 (`TH #9 – #10`)
 - **Giảng viên phụ trách:** Phạm Minh Tú (`pmtu@fit.hcmus.edu.vn`)
