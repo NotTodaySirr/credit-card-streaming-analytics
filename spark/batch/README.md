@@ -38,3 +38,17 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit \
   --master spark://spark-master:7077 \
   /opt/spark-apps/batch/aggregate_merchant_totals.py
 ```
+
+### Optional Extended Analytics (`S1-20` — Q1, Q3, Q4)
+Outputs separate CSVs under `${HDFS_GOLD_DIR}/analytics/` (`hourly_transactions.csv`, `merchant_ranking.csv`, `fraud_rate_by_city.csv`, `fraud_rate_by_merchant.csv`) without affecting `merchant_totals.csv`:
+```bash
+# Run S1-20 PySpark tests on sample data
+docker exec odap-spark-master /opt/spark/bin/spark-submit \
+  --master local[*] \
+  /opt/tests/test_extended_analytics_s1_20.py
+
+# Run S1-20 on live HDFS Silver + Quarantine (use --skip-q4 if Quarantine is not ready yet)
+docker exec odap-spark-master /opt/spark/bin/spark-submit \
+  --master spark://spark-master:7077 \
+  /opt/spark-apps/batch/extended_analytics.py --min-tx-threshold 20
+```
