@@ -1,7 +1,7 @@
 # Trạng thái công việc & Các điểm còn dang dở — TV3 (`S1-12`, `S1-18`, `S1-20`)
 
 - **Nhánh hiện tại:** `feature/S1-12-S1-18-S1-20-docs-handoff-extended-analytics`
-- **Cập nhật lần cuối:** `2026-12-19` (UTC+7)
+- **Cập nhật lần cuối:** `2026-12-22` (UTC+7)
 - **Trạng thái chung của nhánh:** **WIP (Đang hoàn thiện — chưa sẵn sàng chốt bản cuối nộp Moodle)**
 
 > Tài liệu này ghi nhận chi tiết những hạng mục TV3 đã làm xong và toàn bộ các điểm còn dang dở (tự chạy trên Docker vs đang chờ bàn giao từ TV1, TV2, TV4) để cả nhóm theo dõi minh bạch và không merge nhầm bản nháp như bản chốt.
@@ -15,7 +15,7 @@
 | **`S1-03`** | Đã merge `main` (PR #4) | `data/sample/*`, `tests/test_sample_data_s1_03.py` | 4/4 unit test pass, khớp 100% `schemas/acceptance_cases.json` |
 | **`S1-10`** | Đã merge `main` (PR #4) | `spark/batch/contracts.py`, `aggregate_merchant_totals.py`, `generate_sample_silver_parquet.py`, `tests/test_spark_batch_s1_10.py` | `py_compile` & đối chiếu schema `S1-02` đạt 100%; **còn thiếu lần chạy thật trên Docker Spark** |
 | **`S1-12`** | Đang chuẩn bị (chờ Silver thật) | `docs/handoff-S1-12-gold.md` (lệnh CLI Airflow + Power Query chống nhầm `smoke_test_gold.csv`) | Chưa chạy trên Silver thật từ `S1-09` |
-| **`S1-18`** | Bản nháp (~65%) | `docs/report.md`, `docs/viva-script.md`, `docs/evidence-checklist.md` | Còn các mục `[TODO]` chờ log/ảnh chạy thật của nhóm |
+| **`S1-18`** | Bản nháp (~80%) | `docs/report.md`, `docs/viva-script.md`, `docs/evidence-checklist.md` | Đã cập nhật mô tả & lệnh chạy từ `S1-05` (PR #6) và `S1-07` (PR #7); còn `[TODO]` cho log/ảnh chạy thật và `S1-08/09`, `S1-11/14/15`, `S1-12`, `S1-13`, `S1-16/17` |
 | **`S1-20`** | Xong code & test mẫu (~75%) | `spark/batch/extended_analytics.py` (Q1, Q3, Q4), `tests/test_extended_analytics_s1_20.py`, `tests/test_s1_20_expected_math.py` | 3/3 test toán học Python thuần pass; **còn thiếu lần chạy trên Docker Spark & dữ liệu thật** |
 
 ---
@@ -49,13 +49,13 @@
   - Chưa có dữ liệu Quarantine thật tại `/credit_card/quarantine` và chưa xác nhận schema cột thực tế của Quarantine từ `S1-09` (dù `extended_analytics.py` đã hỗ trợ linh hoạt cột tách sẵn lẫn JSON `raw_payload`).
   - Việc cần làm sau khi có Silver + Quarantine thật: chạy `extended_analytics.py --min-tx-threshold 20`, xác minh số lượng `excluded_invalid_or_malformed`, rồi điền kết quả Q1/Q3/Q4 vào mục 7 của `docs/report.md`.
 - **Chặn `S1-18` (phần mô tả & minh chứng Streaming/FX/Sửa lỗi):**
-  - Thiếu mô tả + log kiểm thử API/XML chính, Web Scraping dự phòng và fallback khi cả 2 nguồn lỗi (`S1-07`).
+  - `S1-07` đã có code & mô tả trên PR #7 (đã cập nhật vào `docs/report.md`), còn chờ merge vào `main` và chèn trích đoạn log API/Scraping/cache thật.
   - Thiếu mô tả + ảnh Spark UI + log lọc fraud/lỗi + minh chứng restart với checkpoint (`S1-08`, `S1-09`).
   - Thiếu log chạy lại xác nhận sửa lỗi (`S1-17`).
 
 ### 3.2. Chờ TV1 (`S1-05`, `S1-13`, `S1-16`)
 - **Chặn `S1-18` (phần Producer, Airflow DAG & chạy thử đầu-cuối):**
-  - Thiếu mô tả script trong `producer/`, lệnh chạy và log khoảng nghỉ ngẫu nhiên `1–5s` (`S1-05`).
+  - `S1-05` đã merge PR #6 (đã cập nhật mô tả & lệnh chạy vào `docs/report.md`), còn thiếu trích đoạn log terminal chạy thực tế (`1–5s` & `verify_pos_topic.py`).
   - Thiếu mô tả + ảnh Airflow Web UI + log DAG lịch ngày `Asia/Ho_Chi_Minh` (`FX → Batch → Refresh`) (`S1-13`).
   - Thiếu kết quả chạy thử đầu-cuối ngày 5 (`S1-16`): số dòng phát, bảng đối soát E2E (`@tỷ giá VCB`), danh sách lỗi phát sinh để điền vào mục 6.1 và 6.3 của `docs/report.md`.
 

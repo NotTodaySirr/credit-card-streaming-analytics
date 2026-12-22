@@ -1,7 +1,7 @@
 # BÁO CÁO ĐỒ ÁN MÔN HỌC — CSC17106 (HD10)
 ## Hệ thống Xử lý & Phân tích Dữ liệu Giao dịch Thẻ Tín dụng Thời gian thực
 
-> **Trạng thái: BẢN NHÁP (WIP — Chưa hoàn thiện 100%).** Các mục đánh dấu `[TODO]` đang chờ kết quả chạy thật và minh chứng từ `S1-05`, `S1-07`, `S1-08/09`, `S1-11/14/15`, `S1-12`, `S1-13`, `S1-16/17`. Xem danh sách chi tiết các điểm còn dang dở tại [`docs/tv3-pending-status.md`](./tv3-pending-status.md).
+> **Trạng thái: BẢN NHÁP (WIP — Chưa hoàn thiện 100%).** Đã cập nhật mô tả và lệnh chạy cho `S1-05` (đã merge `main`) và `S1-07` (PR #7 đang mở). Các mục đánh dấu `[TODO]` đang chờ kết quả chạy thật và minh chứng từ `S1-08/09`, `S1-11/14/15`, `S1-12`, `S1-13`, `S1-16/17`. Xem danh sách chi tiết các điểm còn dang dở tại [`docs/tv3-pending-status.md`](./tv3-pending-status.md).
 
 - **Môn học:** CSC17106 – Xử lý phân tích dữ liệu trực tuyến
 - **Mã đề:** HD10 (`TH #9 – #10`)
@@ -102,12 +102,22 @@ Chi tiết đầy đủ nằm tại `schemas/README.md`, `schemas/*.schema.json`
 
 ### 4.1. Hạ tầng Docker, HDFS & Kafka POS Producer (TV1 — `S1-01`, `S1-05`, `S1-06`)
 - **Đã hoàn thành (`S1-01`, `S1-06`):**
-  - `docker-compose.yml` phân profile (`kafka`, `hdfs`, `spark`, `airflow`, `all`) và lưu bền vững dữ liệu qua volume (`kafka_data`, `namenode_data`, `datanode_data`, `airflow_postgres_data`).
+  - `docker-compose.yml` phân profile (`kafka`, `hdfs`, `spark`, `airflow`, `all`), lưu bền vững dữ liệu qua volume (`kafka_data`, `namenode_data`, `datanode_data`, `airflow_postgres_data`), và bổ sung service `kafka-init` (`chown -R 1000:1000 /tmp/kraft-combined-logs`) trước khi khởi chạy broker non-root.
   - `infra/hadoop/init-hdfs.sh` khởi tạo đủ 5 thư mục chuẩn dưới `/credit_card` (`777`) và kiểm thử thành công đọc/ghi Parquet & CSV bằng `tests/test_spark_hdfs.py` (`2026-12-13`, chi tiết tại `docs/handoff-S1-06-hdfs.md`).
-- **Kafka POS Producer (`S1-05`):** `[TODO: Bổ sung mô tả script trong producer/, lệnh chạy và minh chứng log chu kỳ nghỉ ngẫu nhiên 1–5s từ TV1]`
+- **Kafka POS Producer (`S1-05` — đã merge `main` PR #6):**
+  - `producer/pos_producer.py` + `producer/kafka_sink.py` (`confluent-kafka`, `csv.reader(..., strict=True)`) đọc từng dòng CSV gốc, giữ nguyên đúng 15 key dạng chuỗi UTF-8 theo `schemas/kafka.schema.json` (kể cả ô trống, chuỗi chứa dấu phẩy trong ngoặc kép, số 0 đầu, số âm, cờ fraud/lỗi).
+  - Tự bảo đảm topic tồn tại (`1` partition, replication factor `1`), gửi tuần tự vào partition `0`, đợi broker ACK trước khi sang dòng kế tiếp và nghỉ ngẫu nhiên `random.uniform(min_delay, max_delay)` trong `[1, 5]` giây kèm log `next_record=... wait_seconds=...`.
+  - Hỗ trợ ưu tiên cấu hình `CLI → biến môi trường → .env → .env.example`; đi kèm bộ test `tests/test_pos_producer.py`, `tests/test_verify_pos_topic.py` và công cụ đối soát topic `tests/verify_pos_topic.py` (kỳ vọng trên `data/sample/sample_pos_transactions.csv`: `13` ACK, `12` dòng log khoảng nghỉ `[1, 5]` giây, `13` bản ghi khớp hoàn toàn).
+  - *Minh chứng log thực tế:* `[TODO: Chèn trích đoạn log terminal & ảnh chạy thực tế từ TV1]`
 
 ### 4.2. Tỷ giá USD/VND & Spark Structured Streaming (TV2 — `S1-07`, `S1-08`, `S1-09`)
-- **Tỷ giá Vietcombank (`S1-07`):** `[TODO: Bổ sung mô tả CLI spark/fx/, cơ chế đọc API/XML chính, Web Scraping dự phòng và fallback giữ tỷ giá hợp lệ gần nhất khi cả 2 nguồn lỗi]`
+- **Tỷ giá Vietcombank (`S1-07` — PR #7 đang mở chờ merge):**
+  - `spark/fx/fetch_fx_rate.py` lấy **giá mua chuyển khoản (`Transfer`) USD/VND** của Vietcombank mỗi ngày (múi giờ Việt Nam `UTC+7`):
+    - **Nguồn chính (`api`):** Tải và parse XML từ `VCB_FX_API_URL` (`./Exrate[@CurrencyCode='USD']`, thuộc tính `Transfer`, ngày niêm yết từ `DateTime`).
+    - **Nguồn dự phòng (`scrape`):** Khi XML lỗi hoặc thiếu USD, tải HTML từ `VCB_FX_SCRAPE_URL` và parse `<input id="currentDataExchange">` (`currencyCode == "USD"`, trường `transfer`).
+    - **Lưu trữ & chịu lỗi:** Kiểm tra tỷ giá hợp lệ dương, ghi nguyên tử (temp file + rename) thành JSON tại `${HDFS_FX_DIR}/YYYY-MM-DD.json` gồm `currency`, `processing_date`, `effective_date`, `rate`, `source` (`api` / `scrape` / `cached_last_valid`). Nếu cả hai nguồn đều lỗi, job ghi log `ERROR` và giữ tỷ giá hợp lệ gần nhất (`cached_last_valid`); nếu chưa từng có tỷ giá hợp lệ nào thì thoát khác `0` để dừng tác vụ phụ thuộc.
+  - Kiểm thử: `4/4` unit test đạt (`python -m unittest discover -s tests -p test_fx_rate.py -v`), đã kiểm tra luồng API, Web Scraping và đọc cache trên Spark 3.5.4 + HDFS 3.3.6 (`spark/fx/README.md`).
+  - *Minh chứng log thực tế:* `[TODO: Chèn bản ghi JSON mẫu & trích đoạn log API/fallback từ TV2 sau khi PR #7 merge]`
 - **Spark Structured Streaming (`S1-08`, `S1-09`):** `[TODO: Bổ sung mô tả job spark/streaming/, lọc FRAUD/POS_ERROR/INVALID, quy đổi VND, ghi Silver/Quarantine và kết quả test restart với checkpoint]`
 
 ### 4.3. Dữ liệu mẫu, Spark Batch & Xuất Gold CSV (TV3 — `S1-03`, `S1-10`, `S1-12`)
@@ -153,7 +163,16 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit --master spark://spark
 docker exec odap-spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /opt/tests/test_spark_batch_s1_10.py --with-hdfs
 
 # 5. Chạy luồng thời gian thực & Batch thật
-# [TODO: Điền lệnh chạy producer (S1-05), FX fetcher (S1-07), Spark Streaming (S1-08/09)]
+# 5a. Cập nhật tỷ giá USD/VND hằng ngày (S1-07)
+docker compose exec spark-master /opt/spark/bin/spark-submit --master "local[1]" /opt/spark-apps/fx/fetch_fx_rate.py
+
+# 5b. Chạy POS Kafka Producer (S1-05, trên host sau khi cài producer/requirements.txt)
+python -m producer.pos_producer --csv data/sample/sample_pos_transactions.csv
+
+# 5c. Chạy Spark Structured Streaming (S1-08/09)
+# [TODO: Điền lệnh spark-submit cho spark/streaming/ sau khi TV2 bàn giao S1-08/09]
+
+# 5d. Chạy Spark Batch xuất Gold CSV (S1-12)
 docker exec odap-spark-master /opt/spark/bin/spark-submit --master spark://spark-master:7077 /opt/spark-apps/batch/aggregate_merchant_totals.py
 ```
 
@@ -173,8 +192,8 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit --master spark://spark
 - [x] **HDFS đọc/ghi Parquet & CSV bằng Spark (`S1-06`):** Pass ngày `13/12/2026` (`docs/handoff-S1-06-hdfs.md`).
 - [x] **Power BI đọc HDFS, Gateway & Refresh (`S1-04`):** Pass ngày `17–18/12/2026` (`powerbi/S1-04-access-check.md`).
 - [x] **Đối soát mẫu `S1-03`:** 4/4 unit test pass (`tests/test_sample_data_s1_03.py`).
-- [ ] **Producer chu kỳ ngẫu nhiên 1–5s (`S1-05`):** `[TODO: chèn log]`
-- [ ] **Tỷ giá VCB chính & dự phòng Web Scraping (`S1-07`):** `[TODO: chèn log test API lỗi -> chuyển Scraping]`
+- [x] **Producer chu kỳ ngẫu nhiên 1–5s (`S1-05`):** Đã merge PR #6 (`producer/pos_producer.py`, `tests/verify_pos_topic.py` kiểm chứng `13` ACK / `12` khoảng nghỉ `[1, 5]`s trên `sample_pos_transactions.csv`); `[TODO: đính kèm log terminal chạy thật]`.
+- [ ] **Tỷ giá VCB chính & dự phòng Web Scraping (`S1-07`):** PR #7 đã đạt `4/4` unit test và test API/scraping/cache trên Spark 3.5.4 + HDFS 3.3.6 (chờ merge `main` & `[TODO: chèn trích đoạn log]`).
 - [ ] **Lọc fraud/lỗi & khởi động lại với checkpoint (`S1-09`, `S1-17`):** `[TODO: chèn log]`
 - [ ] **Spark Batch idempotent trên HDFS thật (`S1-12`):** `[TODO: chèn log chạy 2 lần & kết quả WebHDFS]`
 - [ ] **Airflow DAG + Power BI hiển thị số liệu mới khớp Gold (`S1-13`, `S1-15`, `S1-16`):** `[TODO: chèn ảnh & log]`
@@ -185,7 +204,8 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit --master spark://spark
 | 1 | HDFS / Windows | WebHDFS `op=OPEN` lỗi `Could not resolve host: datanode` | Redirect sang hostname container; thêm `127.0.0.1 namenode datanode` vào `hosts` Windows | Đã xử lý |
 | 2 | Docker Desktop | Port proxy kẹt `Empty reply from server` sau restart container | Chạy `docker compose ... up -d --force-recreate` | Đã xử lý |
 | 3 | Power BI Gateway | `RelayNotFoundException` khi mở lại configurator nhiều lần | Không mở lại configurator, giữ gateway chạy ổn định 3–5 phút để Service nhận trạng thái `Running on` | Đã xử lý |
-| 4 | `[TODO: S1-16/17]` | `[TODO: Bổ sung các lỗi E2E nếu phát sinh]` | `[TODO]` | `[TODO]` |
+| 4 | Kafka Docker Volume | Broker non-root không ghi được `/tmp/kraft-combined-logs` trên volume mới | Bổ sung service `kafka-init` (`chown -R 1000:1000`) chạy trước `kafka` trong `docker-compose.yml` (`S1-05`) | Đã xử lý |
+| 5 | `[TODO: S1-16/17]` | `[TODO: Bổ sung các lỗi E2E nếu phát sinh]` | `[TODO]` | `[TODO]` |
 
 ---
 

@@ -10,10 +10,10 @@
 
 - [x] **HDFS setup & Spark smoke test (`S1-06`):** Đã có trong `docs/handoff-S1-06-hdfs.md` (xác minh ngày `13/12/2026`).
 - [ ] **Docker stack (`S1-01`):** Ảnh/log `docker compose ps` hiển thị đủ các service (`kafka`, `namenode`, `datanode`, `spark-master`, `spark-worker`, `airflow-*`) ở trạng thái `Up (healthy)`.
-- [ ] **Kafka POS Producer (`S1-05`):**
-  - Lệnh tạo topic `pos_transactions` và lệnh chạy producer.
-  - Đoạn log (10–15 dòng) thể hiện gửi JSON đúng 15 trường và khoảng nghỉ ngẫu nhiên `1–5s` giữa hai lần gửi.
-  - Ảnh/log consumer xác nhận nhận đủ số dòng thử.
+- [ ] **Kafka POS Producer (`S1-05` — code & runbook đã merge PR #6):**
+  - [x] Lệnh tạo topic & lệnh chạy producer (`producer/README.md`, `producer/pos_producer.py`, `tests/verify_pos_topic.py`).
+  - [ ] Đoạn log terminal (10–15 dòng) chạy thật thể hiện gửi JSON đúng 15 trường và khoảng nghỉ ngẫu nhiên `1–5s` giữa hai lần gửi.
+  - [ ] Ảnh/log `verify_pos_topic.py` xác nhận nhận đủ số dòng thử (`13` bản ghi trên file mẫu).
 - [ ] **Airflow DAG (`S1-13`):**
   - Ảnh chụp Airflow Web UI (`http://localhost:8081`) hiển thị DAG lịch ngày, múi giờ `Asia/Ho_Chi_Minh`, thứ tự task `FX → Batch → Refresh` đều xanh (`success`).
   - Log thực thi của từng task trong DAG.
@@ -25,11 +25,11 @@
 ## 2. Minh chứng từ TV2 (`S1-02`, `S1-07`, `S1-08`, `S1-09`, `S1-17`)
 
 - [x] **Schema & ca đối soát (`S1-02`):** Đã có tại `schemas/README.md`, `schemas/*.schema.json`, `schemas/acceptance_cases.json`.
-- [ ] **Tỷ giá USD/VND Vietcombank (`S1-07`):**
-  - Lệnh CLI chạy lấy tỷ giá và 1 bản ghi mẫu trong `/credit_card/fx_rates` (có giá trị, ngày hiệu lực, nguồn `api` / `scrape`).
-  - Log kiểm thử **luồng chính (API/XML)** thành công.
-  - Log kiểm thử **luồng dự phòng (Web Scraping)** khi giả lập API lỗi.
-  - Log kiểm thử **cả 2 nguồn lỗi** báo lỗi rõ ràng và giữ tỷ giá hợp lệ gần nhất.
+- [ ] **Tỷ giá USD/VND Vietcombank (`S1-07` — PR #7 đang mở, 4/4 unit test pass):**
+  - [x] Lệnh CLI chạy lấy tỷ giá & cấu trúc JSON mẫu `$HDFS_FX_DIR/YYYY-MM-DD.json` (`spark/fx/README.md`).
+  - [ ] Merge PR #7 vào `main` và lưu trích đoạn log kiểm thử **luồng chính (API/XML)** thành công.
+  - [ ] Lưu trích đoạn log kiểm thử **luồng dự phòng (Web Scraping)** khi giả lập API lỗi.
+  - [ ] Lưu trích đoạn log kiểm thử **cả 2 nguồn lỗi** (`ERROR` + giữ `cached_last_valid`).
 - [ ] **Spark Structured Streaming (`S1-08`, `S1-09`):**
   - Ảnh Spark UI (`http://localhost:8080` hoặc `4040`) khi Streaming đang chạy.
   - Log nhận message tức thì khi producer phát + đếm số bản ghi theo từng trạng thái (`Silver`, `FRAUD`, `POS_ERROR`, `INVALID_RECORD`, `MALFORMED_JSON`).
