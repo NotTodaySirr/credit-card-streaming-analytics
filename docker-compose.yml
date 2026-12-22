@@ -35,11 +35,23 @@ services:
   # ---------------------------------------------------------------------------
   # 1. Apache Kafka (KRaft mode - single broker + controller, no ZooKeeper)
   # ---------------------------------------------------------------------------
+  kafka-init:
+    image: apache/kafka:3.8.1
+    profiles: ["kafka", "all"]
+    # Prepare the data volume for Kafka's non-root user.
+    user: "0:0"
+    entrypoint: ["chown", "-R", "1000:1000", "/tmp/kraft-combined-logs"]
+    volumes:
+      - kafka_data:/tmp/kraft-combined-logs
+
   kafka:
     image: apache/kafka:3.8.1
     container_name: odap-kafka
     hostname: kafka
     profiles: ["kafka", "all"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     ports:
       - "${KAFKA_HOST_PORT:-9092}:9092"
