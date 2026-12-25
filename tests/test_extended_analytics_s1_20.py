@@ -117,25 +117,51 @@ def test_q4_fraud_rate_from_csv_and_json_payload(
     assert abs(float(merchants["-8194607650924472520"]["fraud_rate_pct"]) - 100.0) < 1e-6
     assert merchants["-8194607650924472520"]["meets_min_tx_threshold"] is False
 
-    # Also verify raw JSON payload extraction (in case TV2 S1-09 stores raw_payload JSON string)
-    json_q_df = spark.createDataFrame(
+    # Also verify exact S1-09 Quarantine schema:
+    # topic string, partition int, offset long, raw_value binary, reason string
+    # including invalid UTF-8 bytes & NULL payload in MALFORMED_JSON rows.
+    s109_quarantine_schema = (
+        "topic string, partition int, offset long, raw_value binary, reason string"
+    )
+    binary_q_df = spark.createDataFrame(
         [
             (
+                "pos_transactions",
+                0,
+                10,
+                b'{"Merchant Name":"-8194607650924472520","Merchant City":"ONLINE"}',
                 "FRAUD",
-                '{"Merchant Name":"-8194607650924472520","Merchant City":"ONLINE"}',
             ),
-            ("MALFORMED_JSON", '{"Card":'),
+            (
+                "pos_transactions",
+                0,
+                11,
+                b'{"Merchant Name":"-4500542936415012428","Merchant City":"La Verne"}',
+                "POS_ERROR",
+            ),
+            ("pos_transactions", 0, 12, b"\xff\xfe\x00", "MALFORMED_JSON"),
+            ("pos_transactions", 0, 13, None, "MALFORMED_JSON"),
+            ("pos_transactions", 0, 14, b'{"Card":"0"}', "INVALID_RECORD"),
         ],
-        ["quarantine_reason", "raw_payload"],
+        schema=s109_quarantine_schema,
     )
-    json_city_df, _, json_excluded = ext.compute_fraud_rates(
-        silver_df, json_q_df, min_tx_threshold=1
+    bin_city_df, bin_merchant_df, bin_excluded = ext.compute_fraud_rates(
+        silver_df, binary_q_df, min_tx_threshold=1
     )
-    assert json_excluded == 1
-    json_cities = {r["merchant_city"]: r for r in json_city_df.collect()}
-    assert json_cities["ONLINE"]["fraud_count"] == 1
-    assert json_cities["ONLINE"]["total_pre_filter_tx"] == 2
-    print("[S1-20] PASS: Q4 fraud rate (CSV columns & raw JSON payload) verified.")
+    assert bin_excluded == 3, f"Expected 3 malformed/invalid excluded, got {bin_excluded}"
+    bin_cities = {r["merchant_city"]: r for r in bin_city_df.collect()}
+    assert bin_cities["ONLINE"]["fraud_count"] == 1
+    assert bin_cities["ONLINE"]["total_pre_filter_tx"] == 2
+    assert abs(float(bin_cities["ONLINE"]["fraud_rate_pct"]) - 50.0) < 1e-6
+    assert bin_cities["La Verne"]["fraud_count"] == 0
+    assert bin_cities["La Verne"]["pos_error_count"] == 1
+    assert bin_cities["La Verne"]["valid_count"] == 1
+    assert bin_cities["La Verne"]["total_pre_filter_tx"] == 2
+
+    bin_merchants = {r["merchant_name"]: r for r in bin_merchant_df.collect()}
+    assert bin_merchants["-8194607650924472520"]["fraud_count"] == 1
+    assert bin_merchants["-4500542936415012428"]["pos_error_count"] == 1
+    print("[S1-20] PASS: Q4 fraud rate (CSV columns & S1-09 binary raw_value) verified.")
 
 
 def _temp_base_dir(spark: SparkSession) -> str | None:

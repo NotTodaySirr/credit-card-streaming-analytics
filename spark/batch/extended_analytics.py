@@ -34,7 +34,7 @@ from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
-from pyspark.sql.types import DecimalType
+from pyspark.sql.types import BinaryType, DecimalType
 
 _THIS_DIR = Path(__file__).resolve().parent
 if str(_THIS_DIR) not in sys.path:
@@ -326,14 +326,15 @@ def read_quarantine(
 def normalize_quarantine_for_fraud_rate(quarantine_df: DataFrame) -> tuple[DataFrame, int]:
     """Normalize Quarantine records to (merchant_name, merchant_city, record_status).
 
-    Adapts cleanly whether TV2's S1-09 Quarantine table stores extracted columns
-    (`merchant_name`/`merchant_city`) or raw Kafka JSON payloads (`raw_payload`/`payload`/`value`).
-    Only business-valid pre-filter reasons (`FRAUD`, `POS_ERROR`) are retained for Q4
-    denominators; `INVALID_RECORD` and `MALFORMED_JSON` are counted and excluded.
+    Matches TV2's S1-09 Quarantine schema (`topic`, `partition`, `offset`, `raw_value: binary`,
+    `reason: string`) as well as CSV / string JSON fixtures (`merchant_name`/`merchant_city`
+    or `raw_payload`). Filters to business-valid pre-filter reasons (`FRAUD`, `POS_ERROR`)
+    *before* decoding `raw_value` bytes so invalid UTF-8 in `MALFORMED_JSON` rows never fails
+    decoding under ANSI mode.
     """
     reason_col = _pick_first_column(
         quarantine_df,
-        ("quarantine_reason", "reason", "reason_code", "expected_reason", "error_reason", "status"),
+        ("reason", "quarantine_reason", "reason_code", "expected_reason", "error_reason", "status"),
     )
     if reason_col is None:
         raise ValueError(
@@ -341,16 +342,26 @@ def normalize_quarantine_for_fraud_rate(quarantine_df: DataFrame) -> tuple[DataF
         )
 
     payload_col = _pick_first_column(
-        quarantine_df, ("raw_payload", "payload", "raw_value", "kafka_value", "value")
+        quarantine_df, ("raw_value", "raw_payload", "payload", "kafka_value", "value")
     )
     merchant_col = _pick_first_column(quarantine_df, ("merchant_name", "Merchant Name"))
     city_col = _pick_first_column(quarantine_df, ("merchant_city", "Merchant City"))
 
-    payload_map = (
-        F.from_json(F.col(f"`{payload_col}`").cast("string"), "map<string, string>")
-        if payload_col
-        else None
-    )
+    total_rows = quarantine_df.count()
+    business_q = quarantine_df.withColumn(
+        "record_status",
+        F.upper(F.trim(F.col(f"`{reason_col}`").cast("string"))),
+    ).filter(F.col("record_status").isin("FRAUD", "POS_ERROR"))
+
+    payload_map = None
+    if payload_col and (not merchant_col or not city_col):
+        is_binary = isinstance(quarantine_df.schema[payload_col].dataType, BinaryType)
+        payload_text = (
+            F.decode(F.col(f"`{payload_col}`"), "UTF-8")
+            if is_binary
+            else F.col(f"`{payload_col}`").cast("string")
+        )
+        payload_map = F.from_json(payload_text, "map<string, string>")
 
     merchant_expr = (
         F.col(f"`{merchant_col}`").cast("string")
@@ -377,20 +388,20 @@ def normalize_quarantine_for_fraud_rate(quarantine_df: DataFrame) -> tuple[DataF
         )
     )
 
-    normalized = quarantine_df.select(
-        F.trim(merchant_expr).alias("merchant_name"),
-        F.trim(city_expr).alias("merchant_city"),
-        F.upper(F.trim(F.col(f"`{reason_col}`").cast("string"))).alias("record_status"),
+    valid_business_q = (
+        business_q.select(
+            F.trim(merchant_expr).alias("merchant_name"),
+            F.trim(city_expr).alias("merchant_city"),
+            F.col("record_status"),
+        )
+        .filter(
+            F.col("merchant_name").isNotNull()
+            & (F.col("merchant_name") != "")
+            & F.col("merchant_city").isNotNull()
+            & (F.col("merchant_city") != "")
+        )
     )
-
-    valid_business_q = normalized.filter(
-        F.col("record_status").isin("FRAUD", "POS_ERROR")
-        & F.col("merchant_name").isNotNull()
-        & (F.col("merchant_name") != "")
-        & F.col("merchant_city").isNotNull()
-        & (F.col("merchant_city") != "")
-    )
-    excluded_count = normalized.count() - valid_business_q.count()
+    excluded_count = total_rows - valid_business_q.count()
     return valid_business_q, int(excluded_count)
 
 
