@@ -51,8 +51,11 @@ Or start **only the services you need** (recommended on 8–16 GB RAM machines):
 docker compose --profile kafka up -d
 docker compose --profile hdfs up -d
 docker compose --profile kafka --profile hdfs --profile spark up -d
-docker compose --profile hdfs --profile airflow up -d
+docker compose --profile hdfs --profile spark --profile airflow up -d --build
 ```
+
+For the [daily Airflow DAG (S1-13)](airflow/README.md), prepare Silver Parquet
+and unpause `credit_card_daily` after startup. It runs at 06:00 Vietnam time.
 
 ### Step 3 — Check status & stop
 ```bash
