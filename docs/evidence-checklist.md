@@ -14,37 +14,32 @@
   - [x] Lệnh tạo topic & lệnh chạy producer (`producer/README.md`, `producer/pos_producer.py`, `tests/verify_pos_topic.py`).
   - [ ] Đoạn log terminal (10–15 dòng) chạy thật thể hiện gửi JSON đúng 15 trường và khoảng nghỉ ngẫu nhiên `1–5s` giữa hai lần gửi.
   - [ ] Ảnh/log `verify_pos_topic.py` xác nhận nhận đủ số dòng thử (`13` bản ghi trên file mẫu).
-- [ ] **Airflow DAG (`S1-13`):**
-  - Ảnh chụp Airflow Web UI (`http://localhost:8081`) hiển thị DAG lịch ngày, múi giờ `Asia/Ho_Chi_Minh`, thứ tự task `FX → Batch → Refresh` đều xanh (`success`).
-  - Log thực thi của từng task trong DAG.
+- [x] **Airflow DAG (`S1-13` — đã merge PR #10):**
+  - [x] Log chạy scheduled run (`06:00 Asia/Ho_Chi_Minh`), manual rerun và ca lỗi FX chặn downstream tại `tests/S1-13-run.md` (xác minh `29/12/2026`).
+  - [ ] Ảnh chụp Airflow Web UI (`http://localhost:8081`) sau khi TV4 gắn `S1-15` để chèn vào báo cáo/slide demo.
 - [ ] **Chạy thử đầu-cuối (`S1-16`):**
-  - Biên bản chạy thử ngày 5: số dòng phát vào Kafka, danh sách lỗi phát sinh (nếu có) và người xử lý.
+  - Biên bản chạy thử E2E đầy đủ (`CSV → Kafka → Streaming → HDFS → Batch → Airflow → Power BI`): số dòng phát vào Kafka, danh sách lỗi phát sinh (nếu có) và người xử lý.
 
 ---
 
 ## 2. Minh chứng từ TV2 (`S1-02`, `S1-07`, `S1-08`, `S1-09`, `S1-17`)
 
 - [x] **Schema & ca đối soát (`S1-02`):** Đã có tại `schemas/README.md`, `schemas/*.schema.json`, `schemas/acceptance_cases.json`.
-- [ ] **Tỷ giá USD/VND Vietcombank (`S1-07` — PR #7 đang mở, 4/4 unit test pass):**
-  - [x] Lệnh CLI chạy lấy tỷ giá & cấu trúc JSON mẫu `$HDFS_FX_DIR/YYYY-MM-DD.json` (`spark/fx/README.md`).
-  - [ ] Merge PR #7 vào `main` và lưu trích đoạn log kiểm thử **luồng chính (API/XML)** thành công.
-  - [ ] Lưu trích đoạn log kiểm thử **luồng dự phòng (Web Scraping)** khi giả lập API lỗi.
-  - [ ] Lưu trích đoạn log kiểm thử **cả 2 nguồn lỗi** (`ERROR` + giữ `cached_last_valid`).
-- [ ] **Spark Structured Streaming (`S1-08`, `S1-09`):**
-  - Ảnh Spark UI (`http://localhost:8080` hoặc `4040`) khi Streaming đang chạy.
-  - Log nhận message tức thì khi producer phát + đếm số bản ghi theo từng trạng thái (`Silver`, `FRAUD`, `POS_ERROR`, `INVALID_RECORD`, `MALFORMED_JSON`).
-  - Ảnh/log nội dung mẫu trên HDFS (`/credit_card/silver` và `/credit_card/quarantine`).
-  - Minh chứng **khởi động lại job với checkpoint** (`/credit_card/checkpoints`) không bị mất hay trùng dữ liệu (`S1-09` / `S1-17`).
-- [ ] **Sửa lỗi & chạy lại (`S1-17`):** Log xác nhận các lỗi chặn từ `S1-16` đã được khắc phục.
+- [x] **Tỷ giá USD/VND Vietcombank (`S1-07` — đã merge PR #7):**
+  - [x] `4/4` unit test pass (`tests/test_fx_rate.py`), cấu trúc JSON `$HDFS_FX_DIR/YYYY-MM-DD.json` (`spark/fx/README.md`), xác minh lấy tỷ giá VCB thật `25,790 VND/USD` và ca lỗi cả 2 nguồn + cache trống (`tests/S1-13-run.md`).
+  - [ ] (Tùy chọn cho phụ lục) Ảnh/log minh họa riêng lượt fallback Web Scraping.
+- [x] **Spark Structured Streaming (`S1-08` PR #8 & `S1-09` PR #9 — đã merge `main`):**
+  - [x] Unit test `test_s108.py` (4/4) & `test_s109.py` (3/3) pass; `check_s109_restart.py` pass trên Docker Kafka + HDFS khớp `15/15` ca `acceptance_cases.json` (`7+1=8` Silver, `6+1=7` Quarantine sau restart checkpoint).
+  - [ ] Ảnh chụp Spark UI (`http://localhost:8080`) / NameNode UI (`/credit_card/silver`, `/credit_card/quarantine`) trong buổi E2E `S1-16`.
+- [ ] **Sửa lỗi & chạy lại (`S1-17`):** Log xác nhận các lỗi chặn từ `S1-16` (nếu có) đã được khắc phục.
 
 ---
 
 ## 3. Minh chứng từ TV3 (`S1-03`, `S1-10`, `S1-12`, `S1-18`, `S1-20`)
 
 - [x] **Dữ liệu mẫu & unit test (`S1-03`):** Đã có `data/sample/*` và `tests/test_sample_data_s1_03.py` (4/4 pass).
-- [x] **Spark Batch code & test (`S1-10`):** Đã có `spark/batch/*` và `tests/test_spark_batch_s1_10.py`.
-- [ ] **Log chạy `test_spark_batch_s1_10.py --with-hdfs` trên Docker:** Xác nhận đọc `schemas/` thật và ghi/đọc HDFS thành công.
-- [ ] **Gold CSV thật trên HDFS (`S1-12`):**
+- [x] **Spark Batch code & kiểm chứng thật trên Docker HDFS + Spark (`S1-10`):** Đã merge PR #4 và chạy xác minh 2 lần liên tiếp (idempotent, `905`-byte CSV, khớp 18/18 dòng) ngày `29/12/2026` trong `tests/S1-13-run.md`.
+- [ ] **Gold CSV thật trên tập Silver đầy đủ từ `S1-09` (`S1-12` / `S1-16`):**
   - Log chạy `aggregate_merchant_totals.py` trên Silver thật (in rõ `silver_count`, `silver_sum_vnd`, `gold_rows` cho `day`/`month`/`year`).
   - Log chạy lại lần 2 xác nhận idempotent (cùng số dòng, cùng tổng).
   - Kết quả mở thử `/credit_card/gold/merchant_totals.csv` qua WebHDFS (`op=OPEN`).

@@ -1,9 +1,9 @@
 # S1-12 Handoff — Gold Merchant Totals CSV on HDFS & Reconciliation
 
 - **Owner:** TV3 (`S1-12`, supported by TV1)
-- **Handed off to:** TV1 (`S1-13` Airflow DAG), TV4 (`S1-14` Power BI HDFS connection)
+- **Handed off to:** TV1 (`S1-13` Airflow DAG — **already integrated & verified on 2026-12-29**), TV4 (`S1-14` Power BI HDFS connection)
 - **Schema Contract:** `schemas/silver.schema.json` → `schemas/gold.schema.json`
-- **Status:** Runbook & CLI ready; awaiting live Silver Parquet from TV2 (`S1-09`) for final reconciliation sign-off.
+- **Status:** Airflow + Spark + HDFS single-CSV export and rerun idempotency verified on sample Silver Parquet (`tests/S1-13-run.md`); awaiting full-pipeline live Silver reconciliation from `S1-09` in E2E (`S1-16`).
 
 ---
 
@@ -51,7 +51,7 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit \
   --schema-dir /opt/schemas
 ```
 
-> **Airflow note:** The Airflow containers mount `./spark` → `/opt/project/spark` and `./schemas` → `/opt/project/schemas:ro`. Trigger the job against `spark://spark-master:7077` (via Spark submit / container exec / SSH / Livy depending on `S1-13` DAG design) **after** the daily FX task (`S1-07`) and **before** the Power BI refresh/sync task (`S1-15`).
+> **Airflow integration (`S1-13`, merged PR #10):** `airflow/dags/credit_card_daily.py` invokes `aggregate_merchant_totals.py` via task `run_spark_batch_gold_export` (scheduled `06:00 Asia/Ho_Chi_Minh`) using Airflow Connections `odap_spark` and `odap_hdfs` right after `fetch_fx_rate` (`S1-07`) and before `refresh_powerbi_dataset` (`S1-15`). Note: ensure `/credit_card/silver` contains at least one Silver Parquet file before activating the DAG.
 
 ---
 
@@ -121,9 +121,9 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit \
 
 | Check | Value / Result | Timestamp (UTC+7) |
 | :--- | :--- | :--- |
-| `test_spark_batch_s1_10.py --with-hdfs` | `[TODO: Run with Docker Desktop up]` | `[TODO]` |
-| Live Silver row count (`S1-09`) | `[TODO]` | `[TODO]` |
-| Live Silver total VND (`S1-09`) | `[TODO]` | `[TODO]` |
-| Gold rows (`day` / `month` / `year`) | `[TODO]` | `[TODO]` |
-| Run 2 idempotency match | `[TODO]` | `[TODO]` |
-| WebHDFS `op=OPEN` HTTP 200 | `[TODO]` | `[TODO]` |
+| Spark 3.5.4 + HDFS 3.3.6 + Airflow sample Silver Parquet export (`tests/S1-13-run.md`) | **PASS** — `app-20261229103723-0000`: `silver_count=8`, `silver_sum_vnd=10,084,500`, `gold_rows(day=7, month=6, year=5)`, single `905`-byte CSV matches 18/18 expected rows | `2026-12-29 10:38` |
+| Rerun idempotency on HDFS (`tests/S1-13-run.md`) | **PASS** — `app-20261229103838-0001`: identical single `905`-byte CSV and 18 ordered rows | `2026-12-29 10:39` |
+| Live Silver row count from `S1-09` E2E (`S1-16`) | `[TODO]` | `[TODO]` |
+| Live Silver total VND from `S1-09` E2E (`S1-16`) | `[TODO]` | `[TODO]` |
+| Live Gold rows (`day` / `month` / `year`) | `[TODO]` | `[TODO]` |
+| Windows WebHDFS `op=OPEN` HTTP 200 on live Gold CSV | `[TODO]` | `[TODO]` |
