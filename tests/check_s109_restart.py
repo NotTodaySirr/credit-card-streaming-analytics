@@ -13,7 +13,7 @@ from pyspark.sql.types import StructType
 def check(spark, phase):
     topic = os.environ["KAFKA_TOPIC"]
     assert topic.startswith("s109-test-") and phase in ("first", "restart")
-    for key in ("FX", "CHECKPOINT", "SILVER", "QUARANTINE"):
+    for key in ("FX", "CHECKPOINT", "SILVER", "QUARANTINE", "TRANSACTION_RESULTS"):
         os.environ[f"HDFS_{key}_DIR"] = f"/tmp/{topic}/{key.lower()}"
     fixture = json.loads((job.SCHEMAS / "acceptance_cases.json").read_text())
     cases = fixture["cases"]
@@ -55,7 +55,21 @@ def check(spark, phase):
                    for r in rejected) == Counter(
         (topic, 0, i, payload(c), c["expected_quarantine"])
         for i, c in enumerate(ordered) if "expected_quarantine" in c)
-    print(f"PASS {phase}: silver={len(ordered)-len(rejected)} quarantine={len(rejected)}")
+    results = spark.read.parquet(job.path("HDFS_TRANSACTION_RESULTS_DIR"))
+    schema = StructType.fromJson(
+        json.loads((job.SCHEMAS / "transaction_results.schema.json").read_text()))
+    assert results.schema.simpleString() == schema.simpleString()
+    expected = []
+    for i, c in enumerate(ordered):
+        result = c.get("expected_quarantine", "SUCCESS")
+        if result in ("SUCCESS", "FRAUD", "POS_ERROR"):
+            v = c["value"]
+            clock = v["Time"] if len(v["Time"]) == 8 else v["Time"] + ":00"
+            expected.append((topic, 0, i, v["User"], v["Card"],
+                             f"{int(v['Day']):02}/{int(v['Month']):02}/{v['Year']}", clock, result))
+    assert Counter(map(tuple, results.collect())) == Counter(expected)
+    print(f"PASS {phase}: silver={len(ordered)-len(rejected)} quarantine={len(rejected)} "
+          f"results={len(expected)}")
 
 
 if __name__ == "__main__":
