@@ -39,10 +39,26 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit \
   /opt/spark-apps/batch/aggregate_merchant_totals.py
 ```
 
-### Optional Extended Analytics (`S1-20` — Q1, Q3, Q4)
+### Optional Extended Analytics (`S1-20` / `SCRUM-33` — Q1, Q3, Q4)
 Outputs separate CSVs under `${HDFS_GOLD_DIR}/analytics/` (`hourly_transactions.csv`, `merchant_ranking.csv`, `fraud_rate_by_city.csv`, `fraud_rate_by_merchant.csv`) without affecting `merchant_totals.csv`:
+- **Q1 (`hourly_transactions.csv`):** Full `00–23` hour series with `z_score_count`, `is_peak_hour`, and `is_abnormal_hour` (`|z_score| >= --anomaly-z-threshold`, default `2.0`).
+- **Q3 (`merchant_ranking.csv`):** `DENSE_RANK()` for `rank_by_amount` and `rank_by_count` plus share percentages.
+- **Q4 (`fraud_rate_by_city.csv`, `fraud_rate_by_merchant.csv`):** Computes `baseline_fraud_rate_pct`, `rate_diff_vs_baseline_pp`, `meets_min_tx_threshold` (`--min-tx-threshold`, default `20`), `is_abnormal_fraud_rate` (`meets_min_tx_threshold` and `fraud_rate_pct > baseline * --fraud-rate-multiplier`), and `review_status` (`ABNORMAL_REVIEW` | `NORMAL_SUFFICIENT_SAMPLE` | `INSUFFICIENT_SAMPLE`) so `1/1` groups are never misclassified as abnormal fraud hotspots.
+
 ```bash
-# Run S1-20 PySpark tests on sample data
+# Run offline unit tests on host (no PySpark required)
+python -m unittest tests/test_s1_20_expected_math.py -v
+
+# Run offline Python engine directly on S2-01 synthetic CSV (no PySpark required)
+python spark/batch/extended_analytics.py \
+  --engine python \
+  --silver-path data/sample/synthetic_pos_transactions.csv \
+  --silver-format pos_csv \
+  --fx-rate 25000 \
+  --min-tx-threshold 20 \
+  --output-dir /tmp/analytics_s2_01
+
+# Run S1-20 PySpark tests on sample data (in Spark container)
 docker exec odap-spark-master /opt/spark/bin/spark-submit \
   --master local[*] \
   /opt/tests/test_extended_analytics_s1_20.py

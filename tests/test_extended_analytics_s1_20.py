@@ -103,19 +103,27 @@ def test_q4_fraud_rate_from_csv_and_json_payload(
     assert cities["ONLINE"]["fraud_count"] == 1
     assert cities["ONLINE"]["total_pre_filter_tx"] == 2
     assert abs(float(cities["ONLINE"]["fraud_rate_pct"]) - 50.0) < 1e-6
+    assert abs(float(cities["ONLINE"]["baseline_fraud_rate_pct"]) - 18.18) < 1e-2
     assert cities["ONLINE"]["meets_min_tx_threshold"] is True
+    assert cities["ONLINE"]["is_abnormal_fraud_rate"] is True
+    assert cities["ONLINE"]["review_status"] == "ABNORMAL_REVIEW"
 
     assert cities["Monterey Park"]["fraud_count"] == 1
     assert cities["Monterey Park"]["total_pre_filter_tx"] == 6
     assert abs(float(cities["Monterey Park"]["fraud_rate_pct"]) - 16.67) < 1e-6
+    assert cities["Monterey Park"]["is_abnormal_fraud_rate"] is False
+    assert cities["Monterey Park"]["review_status"] == "NORMAL_SUFFICIENT_SAMPLE"
 
     assert cities["Mira Loma"]["meets_min_tx_threshold"] is False
+    assert cities["Mira Loma"]["review_status"] == "INSUFFICIENT_SAMPLE"
 
     merchants = {r["merchant_name"]: r for r in merchant_df.collect()}
     assert merchants["-8194607650924472520"]["fraud_count"] == 1
     assert merchants["-8194607650924472520"]["total_pre_filter_tx"] == 1
     assert abs(float(merchants["-8194607650924472520"]["fraud_rate_pct"]) - 100.0) < 1e-6
     assert merchants["-8194607650924472520"]["meets_min_tx_threshold"] is False
+    assert merchants["-8194607650924472520"]["is_abnormal_fraud_rate"] is False
+    assert merchants["-8194607650924472520"]["review_status"] == "INSUFFICIENT_SAMPLE"
 
     # Also verify exact S1-09 Quarantine schema:
     # topic string, partition int, offset long, raw_value binary, reason string
