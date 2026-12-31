@@ -2,6 +2,8 @@
 
 One source row becomes one UTF-8 JSON object on Kafka. Keep all 15 column names and all values as strings, including blank cells, quoted commas, leading zeros, refunds, fraud flags and POS errors. The source of truth is [the merged Kafka contract](../schemas/README.md). There is no transaction ID, currency conversion, filtering or deduplication at this stage.
 
+For the 54-row multi-user demo, run `python -m producer.generate_synthetic_data --seed 25` from the repository root. See the [SCRUM-25 replay guide and hand calculations](../data/sample/S2-01-synthetic.md) for the isolated Kafka topic and expected Q1–Q9 results.
+
 ## Run from the repository root (PowerShell, Python 3.10+)
 
 Only Kafka is needed. Use a new topic for each verification run, not the shared integration topic.
