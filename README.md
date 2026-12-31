@@ -7,6 +7,8 @@ POS CSV ─► Kafka (1–5s) ─► PySpark Streaming (+ VCB USD/VND FX) ─►
                                                                           │
                                                                           ▼
 Airflow (Daily, UTC+7) ──► Spark Batch (Merchant SUM/COUNT) ──► HDFS Gold CSV ──► Power BI
+
+Kafka ─► Independent Spark live stream (1s) ─► SQLite + HTTP ─► Live dashboard
 ```
 
 ---
@@ -20,6 +22,7 @@ Airflow (Daily, UTC+7) ──► Spark Batch (Merchant SUM/COUNT) ──► HDFS
 | **Apache Spark** | `apache/spark:3.5.4-python3` | Structured Streaming + daily Batch aggregation (`spark-sql-kafka-0-10_2.12:3.5.4`) |
 | **Apache Airflow** | `apache/airflow:2.10.4-python3.11` | Daily orchestration (`LocalExecutor`, `Asia/Ho_Chi_Minh`) |
 | **Airflow DB** | `postgres:16-alpine` | Metadata store for Airflow |
+| **Live API** | `python:3.12-slim` | Per-topic SQLite totals, HTTP reads for TV4 |
 | **Power BI** | Desktop / Service (Host) | Merchant dashboard & automated daily refresh |
 
 ---
@@ -57,6 +60,9 @@ docker compose --profile hdfs --profile spark --profile airflow up -d --build
 For the [daily Airflow DAG (S1-13)](airflow/README.md), prepare Silver Parquet
 and unpause `credit_card_daily` after startup. It runs at 06:00 Vietnam time.
 
+For the [S2-03 live feed](infra/live/README.md), enable the `live` profile
+and start the independent Spark query. The API alone does not consume Kafka.
+
 ### Step 3 — Check status & stop
 ```bash
 docker compose ps
@@ -65,7 +71,7 @@ docker compose logs -f <service-name>
 # Stop containers (preserves HDFS/Kafka/Postgres volumes)
 docker compose --profile all down
 
-# Full reset (DELETES stored HDFS/Kafka/Postgres data)
+# Full reset (DELETES stored HDFS/Kafka/Postgres/live data)
 docker compose --profile all down -v
 ```
 
@@ -84,6 +90,7 @@ docker compose --profile all down -v
 | **Spark Worker UI** | `http://localhost:8082` | `http://spark-worker:8081` | Mapped to `8082` to avoid conflict with Airflow |
 | **Spark App UI** | `http://localhost:4040` | `http://spark-master:4040` | Active while a Spark job is running |
 | **Airflow Web UI** | `http://localhost:8081` | `http://airflow-webserver:8080` | Login with `AIRFLOW_ADMIN_USER` / `AIRFLOW_ADMIN_PASSWORD` |
+| **Live summary** | `http://127.0.0.1:8090/api/v1/summary` | `http://live-api:8090` | Read-only. Port 8091 is for Spark writes inside Docker. |
 
 > **Windows host + WebHDFS note (for TV4 / Power BI):** WebHDFS redirects file reads from `namenode:9870` to `datanode:9864`. If reading WebHDFS directly from Windows host outside Docker, add `127.0.0.1 datanode` (and `127.0.0.1 namenode`) to `C:\Windows\System32\drivers\etc\hosts`.
 

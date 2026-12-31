@@ -35,6 +35,27 @@ x-airflow-common: &airflow-common
     - odap-net
 
 services:
+  # S2-03: the write listener (8091) stays on odap-net.
+  live-api:
+    profiles: ["live", "all"]
+    build: ./infra/live
+    restart: unless-stopped
+    environment:
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-pos_transactions}
+      LIVE_DB_PATH: ${LIVE_DB_PATH:-/var/lib/odap-live/events.db}
+      LIVE_DIAGNOSTICS: ${LIVE_DIAGNOSTICS:-0}
+    ports:
+      - "127.0.0.1:${LIVE_API_HOST_PORT:-8090}:8090"
+    volumes:
+      - live_data:/var/lib/odap-live
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - odap-net
+
   # ---------------------------------------------------------------------------
   # 1. Apache Kafka (KRaft mode - single broker + controller, no ZooKeeper)
   # ---------------------------------------------------------------------------
@@ -307,6 +328,7 @@ services:
         condition: service_completed_successfully
 
 volumes:
+  live_data:
   kafka_data:
   namenode_data:
   datanode_data:
