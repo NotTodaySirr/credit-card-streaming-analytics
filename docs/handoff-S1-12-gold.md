@@ -3,7 +3,7 @@
 - **Owner:** TV3 (`S1-12`, supported by TV1)
 - **Handed off to:** TV1 (`S1-13` Airflow DAG — **already integrated & verified on 2026-12-29**), TV4 (`S1-14` Power BI HDFS connection)
 - **Schema Contract:** `schemas/silver.schema.json` → `schemas/gold.schema.json`
-- **Status:** Airflow + Spark + HDFS single-CSV export and rerun idempotency verified on sample Silver Parquet (`tests/S1-13-run.md`); awaiting full-pipeline live Silver reconciliation from `S1-09` in E2E (`S1-16`).
+- **Status:** Airflow + Spark + HDFS single-CSV export, `test_spark_batch_s1_10.py --with-hdfs`, and rerun idempotency verified on sample Silver Parquet (`tests/S1-13-run.md`, `tests/S1-17-run.md`); awaiting full-pipeline live Silver reconciliation from `S1-09` in E2E (`S1-16` / `SCRUM-19`).
 
 ---
 
@@ -123,7 +123,8 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit \
 | :--- | :--- | :--- |
 | Spark 3.5.4 + HDFS 3.3.6 + Airflow sample Silver Parquet export (`tests/S1-13-run.md`) | **PASS** — `app-20261229103723-0000`: `silver_count=8`, `silver_sum_vnd=10,084,500`, `gold_rows(day=7, month=6, year=5)`, single `905`-byte CSV matches 18/18 expected rows | `2026-12-29 10:38` |
 | Rerun idempotency on HDFS (`tests/S1-13-run.md`) | **PASS** — `app-20261229103838-0001`: identical single `905`-byte CSV and 18 ordered rows | `2026-12-29 10:39` |
-| Live Silver row count from `S1-09` E2E (`S1-16`) | `[TODO]` | `[TODO]` |
-| Live Silver total VND from `S1-09` E2E (`S1-16`) | `[TODO]` | `[TODO]` |
+| Automated `test_spark_batch_s1_10.py --with-hdfs` + Airflow DAG test (`tests/S1-17-run.md`) | **PASS** — `[S1-10] ALL TESTS PASSED` (local Parquet, empty Silver, invalid date, HDFS Parquet → single Gold CSV idempotency); `airflow dags test credit_card_daily` with live VCB `25,780 VND/USD` matched all 18 Gold rows | `2026-12-30 15:42` |
+| Live Silver row count from `S1-09` E2E (`S1-16` / `SCRUM-19`) | `[TODO]` | `[TODO]` |
+| Live Silver total VND from `S1-09` E2E (`S1-16` / `SCRUM-19`) | `[TODO]` | `[TODO]` |
 | Live Gold rows (`day` / `month` / `year`) | `[TODO]` | `[TODO]` |
 | Windows WebHDFS `op=OPEN` HTTP 200 on live Gold CSV | `[TODO]` | `[TODO]` |
