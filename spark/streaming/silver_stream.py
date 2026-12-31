@@ -1,4 +1,4 @@
-"""S1-09: bounded Kafka micro-batches to Silver and quarantine on HDFS."""
+"""S1-09: bounded Kafka micro-batches to Silver, quarantine and transaction results on HDFS."""
 import json
 import os
 import re
@@ -20,14 +20,19 @@ def reject_constant(token):
     raise ValueError(token)
 
 
-def classify(raw):
+def examine(raw):
+    """Return (outcome, attempt).
+
+    outcome is a rejection reason or the Silver fields with the USD amount.
+    attempt is (user, card, date, time, result), or None for an invalid record.
+    """
     try:
         row = json.loads((raw or b"").decode("utf8"), parse_constant=reject_constant)
     except (ValueError, RecursionError):
-        return "MALFORMED_JSON"
+        return "MALFORMED_JSON", None
     if (not isinstance(row, dict) or row.keys() != FIELDS
             or not all(isinstance(v, str) for v in row.values())):
-        return "INVALID_RECORD"
+        return "INVALID_RECORD", None
     r = {k: v.strip() for k, v in row.items()}
     year, month, day = r["Year"], r["Month"], r["Day"]
     clock, amount, fraud = r["Time"], r["Amount"], r["Is Fraud?"].lower()
@@ -36,18 +41,22 @@ def classify(raw):
             or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?", clock)
             or not re.fullmatch(r"\$?-?[0-9]{1,14}(?:\.[0-9]{1,2})?", amount)
             or fraud not in ("yes", "no")):
-        return "INVALID_RECORD"
+        return "INVALID_RECORD", None
     try:
         d = date(int(year), int(month), int(day))
     except ValueError:
-        return "INVALID_RECORD"
-    if fraud == "yes":
-        return "FRAUD"
-    if r["Errors?"]:
-        return "POS_ERROR"
-    return (r["Card"], f"{d.day:02}/{d.month:02}/{year}",
-            clock + ":00" if len(clock) == 5 else clock,
-            r["Merchant Name"], r["Merchant City"], Decimal(amount.lstrip("$")))
+        return "INVALID_RECORD", None
+    when = (f"{d.day:02}/{d.month:02}/{year}", clock + ":00" if len(clock) == 5 else clock)
+    result = "FRAUD" if fraud == "yes" else "POS_ERROR" if r["Errors?"] else "SUCCESS"
+    attempt = (r["User"], r["Card"], *when, result)
+    if result != "SUCCESS":
+        return result, attempt
+    return (r["Card"], *when, r["Merchant Name"], r["Merchant City"],
+            Decimal(amount.lstrip("$"))), attempt
+
+
+def classify(raw):
+    return examine(raw)[0]
 
 
 def convert(usd, rate):
@@ -71,7 +80,7 @@ def batch_rate(store, checkpoint, batch_id):
 
 
 def publish(spark, store, directory, key, rows, schema):
-    """Publish one complete file atomically. Replay can finish either sink."""
+    """Publish one complete file atomically. Replay can finish any missing sink."""
     if not rows:
         return
     target = store.path(f"{directory}/{key}.parquet")
@@ -91,26 +100,35 @@ def start(spark, available_now=False):
     topic = os.environ["KAFKA_TOPIC"]
     checkpoint = path("HDFS_CHECKPOINT_DIR") + "/s1-09/" + topic
     silver = StructType.fromJson(json.loads((SCHEMAS / "silver.schema.json").read_text()))
+    results = StructType.fromJson(
+        json.loads((SCHEMAS / "transaction_results.schema.json").read_text()))
+    # Older .env files do not have this key yet.
+    os.environ.setdefault("HDFS_TRANSACTION_RESULTS_DIR",
+                          os.environ.get("HDFS_BASE_DIR", "/credit_card") + "/transaction_results")
     quarantine = "topic string, partition int, offset long, raw_value binary, reason string"
     store = HadoopStore(spark)
 
     def process(batch, batch_id):
-        accepted, rejected = [], []
+        accepted, rejected, attempts = [], [], []
         # The source caps each trigger at 500 messages for the low-volume POS feed.
         for event in batch.toLocalIterator():
-            result = classify(event.value)
+            result, attempt = examine(event.value)
+            if attempt:
+                attempts.append((event.topic, event.partition, event.offset, *attempt))
             if isinstance(result, str):
                 rejected.append((event.topic, event.partition, event.offset, event.value, result))
             else:
                 accepted.append(result)
         key = f"{topic}-{batch_id:020d}"
         publish(spark, store, path("HDFS_QUARANTINE_DIR"), key, rejected, quarantine)
+        publish(spark, store, path("HDFS_TRANSACTION_RESULTS_DIR"), key, attempts, results)
         if accepted:
             rate = batch_rate(store, checkpoint, batch_id)
             rows = [(*r[:-1], convert(r[-1], rate))
                     for r in accepted]
             publish(spark, store, path("HDFS_SILVER_DIR"), key, rows, silver)
-        print(f"batch={batch_id} silver={len(accepted)} quarantine={len(rejected)}", flush=True)
+        print(f"batch={batch_id} silver={len(accepted)} quarantine={len(rejected)} "
+              f"results={len(attempts)}", flush=True)
 
     events = (spark.readStream.format("kafka")
               .option("kafka.bootstrap.servers", os.environ["KAFKA_BOOTSTRAP_SERVERS_INTERNAL"])

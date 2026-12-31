@@ -1,0 +1,16 @@
+{
+  "vnd_per_usd": 25000,
+  "users": {
+    "101": {"attempts": 12, "success": 12, "FRAUD": 0, "POS_ERROR": 0, "raw_errors": 0, "net_vnd": 29125000},
+    "102": {"attempts": 15, "success": 13, "FRAUD": 0, "POS_ERROR": 2, "raw_errors": 2, "net_vnd": 33500000},
+    "103": {"attempts": 14, "success": 14, "FRAUD": 0, "POS_ERROR": 0, "raw_errors": 0, "net_vnd": 3750000},
+    "104": {"attempts": 13, "success": 8, "FRAUD": 5, "POS_ERROR": 0, "raw_errors": 1, "net_vnd": 3000000}
+  },
+  "total": {"attempts": 54, "success": 47, "FRAUD": 5, "POS_ERROR": 2, "raw_errors": 3, "net_vnd": 69375000},
+  "cities": {
+    "Seattle": {"merchant": "9001", "attempts": 26, "fraud": 4, "success": 22, "net_vnd": 4750000},
+    "Miami": {"merchant": "9002", "attempts": 23, "fraud": 0, "success": 21, "net_vnd": 63375000},
+    "ONLINE": {"merchant": "9003", "attempts": 4, "fraud": 0, "success": 4, "net_vnd": 1250000},
+    "Austin": {"merchant": "9004", "attempts": 1, "fraud": 1, "success": 0, "net_vnd": 0}
+  }
+}

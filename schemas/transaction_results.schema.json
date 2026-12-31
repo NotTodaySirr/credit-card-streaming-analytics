@@ -1,0 +1,13 @@
+{
+  "type": "struct",
+  "fields": [
+    { "name": "topic", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "partition", "type": "integer", "nullable": false, "metadata": {} },
+    { "name": "offset", "type": "long", "nullable": false, "metadata": {} },
+    { "name": "user_id", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "card", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "transaction_date", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "transaction_time", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "result", "type": "string", "nullable": false, "metadata": {} }
+  ]
+}

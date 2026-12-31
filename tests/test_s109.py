@@ -5,7 +5,7 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
-from spark.streaming.silver_stream import classify, convert
+from spark.streaming.silver_stream import classify, convert, examine
 
 
 class SilverTests(unittest.TestCase):
@@ -28,6 +28,25 @@ class SilverTests(unittest.TestCase):
             next(rows)
             self.assertEqual(actual, Counter(map(tuple, rows)))
         self.assertEqual(reasons, {"FRAUD": 2, "POS_ERROR": 1, "INVALID_RECORD": 2})
+
+    def test_attempts(self):
+        path = Path(__file__).resolve().parents[1] / "data/sample/sample_pos_transactions.csv"
+        with path.open(encoding="utf-8-sig") as stream:
+            rows = [{**row, "User": f" u{i} "} for i, row in enumerate(csv.DictReader(stream))]
+        # The last two sample rows have an invalid date and an invalid amount.
+        self.assertEqual([examine(json.dumps(row).encode())[1] for row in rows], [
+            ("u0", "0", "01/09/2002", "06:21:00", "SUCCESS"),
+            ("u1", "0", "01/09/2002", "06:42:00", "SUCCESS"),
+            ("u2", "0", "01/09/2002", "06:45:07", "SUCCESS"),
+            ("u3", "0", "02/09/2002", "06:22:00", "SUCCESS"),
+            ("u4", "0", "01/10/2002", "06:56:00", "SUCCESS"),
+            ("u5", "0", "03/01/2003", "05:32:00", "SUCCESS"),
+            ("u6", "0", "05/09/2002", "20:41:00", "SUCCESS"),
+            ("u7", "0", "11/09/2002", "13:17:00", "SUCCESS"),
+            ("u8", "0", "15/11/2015", "12:55:00", "FRAUD"),
+            ("u9", "0", "28/12/2003", "12:54:00", "POS_ERROR"),
+            ("u10", "0", "01/09/2002", "06:46:00", "FRAUD"),
+            None, None])
 
     def test_invalid_bytes(self):
         for raw in (None, b"", bytes([255]), b"NaN"):
