@@ -1,23 +1,26 @@
 # Kịch bản Demo & Vấn đáp Đồ án HD10 (CSC17106)
 
-- **Phụ trách tổng hợp:** TV3 (`S1-18`)
-- **Mục tiêu:** Demo mạch lạc luồng `CSV → Kafka (1–5s) → Spark Streaming (+ VCB FX) → HDFS → Spark Batch → Gold CSV → Power BI`, có lịch ngày từ **Apache Airflow**, và đảm bảo 4 thành viên trả lời chắc chắn phần mình phụ trách.
+- **Phụ trách tổng hợp:** TV3 (`S1-18` / `SCRUM-21`, cập nhật Sprint 2 `01/01/2027`)
+- **Mục tiêu:** Demo mạch lạc cả hai luồng:
+  1. **Luồng lõi (Sprint 1):** `CSV → Kafka (1–5s) → Spark Streaming (+ VCB FX) → HDFS (Silver/Quarantine) → Spark Batch → Gold CSV → Power BI`, điều phối lịch ngày bằng **Apache Airflow**.
+  2. **Luồng mở rộng (Sprint 2):** **Realtime Live Feed `1s` (`S2-03` → `127.0.0.1:8090` → Dashboard Realtime `S2-04`)** và kết quả phân tích **Q1–Q10** (tách bạch kiểm chứng thuật toán trên `S2-01` vs thực nghiệm trên tập gốc `19,963` dòng).
 - **Thời lượng dự kiến:** 12–15 phút demo + 5–10 phút vấn đáp.
 
 ---
 
 ## 1. Checklist chuẩn bị trước giờ vấn đáp (15 phút trước khi vào phòng)
 
-- [ ] Bật Docker Desktop; chạy `docker compose --profile all up -d` và kiểm tra `docker compose ps` tất cả service `Up (healthy)`.
-- [ ] Kiểm tra `C:\Windows\System32\drivers\etc\hosts` trên máy chạy Power BI đã có `127.0.0.1 namenode datanode`.
-- [ ] Kiểm tra Personal Data Gateway đang `Running` (máy TV4) và Power BI Desktop / Power BI Service mở sẵn.
-- [ ] Mở sẵn 4 tab trình duyệt:
+- [ ] Bật Docker Desktop; chạy `docker compose --profile all --profile live up -d` và kiểm tra `docker compose ps` tất cả service `Up (healthy)`.
+- [ ] Kiểm tra `http://127.0.0.1:8090/health` trả về OK (dịch vụ Live Feed `S2-03`) và `C:\Windows\System32\drivers\etc\hosts` trên máy chạy Power BI đã có `127.0.0.1 namenode datanode`.
+- [ ] Kiểm tra Personal Data Gateway đang `Running` (máy TV4) và Power BI Desktop / Power BI Service + Dashboard Realtime mở sẵn.
+- [ ] Mở sẵn 5 tab trình duyệt:
   1. HDFS NameNode UI: `http://localhost:9870`
   2. Spark Master UI: `http://localhost:8080`
   3. Airflow Web UI: `http://localhost:8081`
-  4. Power BI Service Workspace (hoặc Power BI Desktop).
-- [ ] Chuẩn bị sẵn 1 tập CSV thử nhỏ (`data/sample/sample_pos_transactions.csv` hoặc bản mẫu có sẵn 10–20 dòng gồm hợp lệ + `FRAUD` + `POS_ERROR` + số âm) để demo live nhanh trong 30–60 giây.
-- [ ] Chuẩn bị sẵn **thư mục ảnh chụp & log dự phòng** (từ buổi chạy thử `S1-16`/`S1-17`) phòng trường hợp mạng phòng thi chậm hoặc Web Scraping Vietcombank bị chặn IP.
+  4. Live Feed API summary: `http://127.0.0.1:8090/api/v1/summary` & Dashboard Realtime (TV4)
+  5. Power BI Service Workspace (hoặc Power BI Desktop).
+- [ ] Chuẩn bị sẵn tập mẫu (`data/sample/sample_pos_transactions.csv` 13 dòng hoặc `data/sample/synthetic_pos_transactions.csv` 54 dòng có sẵn đáp án tính tay `synthetic_expected_results.json`) để demo live nhanh trên topic riêng mà không làm bẩn dữ liệu gốc.
+- [ ] Chuẩn bị sẵn **thư mục ảnh chụp & biên bản dự phòng** (`tests/S1-13-run.md`, `tests/S1-17-run.md`, `tests/S2-03-run.md`, `powerbi/S1-04-access-check.md`) phòng trường hợp mạng phòng thi chậm hoặc Vietcombank chặn IP.
 
 ---
 
@@ -25,61 +28,69 @@
 
 | Bước | Thời lượng | Người trình bày | Thao tác trực tiếp trên màn hình | Kết quả cần chỉ cho GV thấy |
 | :-: | :-: | :---: | :--- | :--- |
-| **1** | 2 phút | **TV3** | Mở sơ đồ kiến trúc trong `docs/report.md` và bảng phân công | Giới thiệu bài toán HD10, luồng Real-time vs Batch, 5 yêu cầu tối thiểu và vai trò 4 thành viên. |
-| **2** | 3 phút | **TV1** | Chạy `docker compose ps`, mở NameNode UI (`9870`) chỉ rõ 5 thư mục `/credit_card/*`. Chạy POS Producer trên file mẫu. | Terminal in log gửi từng dòng CSV thành JSON lên topic `pos_transactions` kèm khoảng nghỉ ngẫu nhiên `1–5s`. |
-| **3** | 3 phút | **TV2** | Mở Spark Master UI (`8080`) + terminal log Spark Streaming & FX Fetcher. | Chỉ rõ: (a) lấy tỷ giá USD/VND Vietcombank + demo/log fallback Web Scraping khi API lỗi; (b) lọc `FRAUD`/`POS_ERROR` vào `/credit_card/quarantine`; (c) ghi giao dịch hợp lệ chuẩn `dd/MM/yyyy`, `HH:mm:ss`, `amount_vnd` vào `/credit_card/silver` kèm `/credit_card/checkpoints`. |
-| **4** | 2 phút | **TV3** | Chạy Spark Batch `aggregate_merchant_totals.py` (hoặc trigger từ Airflow), mở `/credit_card/gold/merchant_totals.csv` qua WebHDFS. | Chỉ rõ log đối soát `silver_count == gold_count`, `silver_sum_vnd == gold_sum_vnd` ở cả 3 cấp `day`, `month`, `year`; 1 file CSV UTF-8 duy nhất, chạy lại lần 2 vẫn cho kết quả y hệt (idempotent). Nếu còn giờ, giới thiệu nhanh Q1/Q3/Q4 (`S1-20`). |
-| **5** | 3 phút | **TV1 & TV4** | Mở Airflow UI (`8081`) chỉ rõ DAG lịch ngày (`Asia/Ho_Chi_Minh`: `FX → Batch → Refresh`), trigger chạy. Mở Power BI hiển thị trang Merchant. | Bộ lọc `day`/`month`/`year`, tổng VNĐ và số giao dịch theo từng `Merchant Name` khớp bảng đối soát Gold CSV; minh chứng refresh tự động / Scheduled refresh + Gateway. |
+| **1** | 2 phút | **TV3** | Mở sơ đồ kiến trúc hai đường nóng/lạnh trong `docs/report.md` và bảng phân công | Giới thiệu bài toán HD10, kiến trúc Batch cuối ngày vs Realtime Live Feed `1s`, hợp đồng dữ liệu và vai trò 4 thành viên. |
+| **2** | 3 phút | **TV1** | Chạy `docker compose ps`, mở NameNode UI (`9870`) chỉ rõ các thư mục `/credit_card/*`. Chạy POS Producer phát dữ liệu mẫu (`1–5s`) song song với `live_stream.py`. | Terminal in log gửi từng dòng JSON đúng 15 trường kèm khoảng nghỉ `1–5s`; `http://127.0.0.1:8090/api/v1/summary` cập nhật ngay với độ trễ đo được `median 1.86s`, `p95 2.69s`. |
+| **3** | 3 phút | **TV2** | Mở Spark Master UI (`8080`) + terminal log Spark Streaming (`silver_stream.py`) & FX Fetcher (`fetch_fx_rate.py`). | Chỉ rõ: (a) lấy tỷ giá USD/VND Vietcombank (`api` + fallback `scrape` + `cached_last_valid`); (b) lọc `FRAUD`/`POS_ERROR` vào `/credit_card/quarantine`; (c) ghi giao dịch hợp lệ chuẩn `dd/MM/yyyy`, `HH:mm:ss`, `amount_vnd` vào `/credit_card/silver` + bảng `transaction_results` (`S2-02`) phục vụ Q5/Q7/Q9 kèm checkpoint chịu lỗi. |
+| **4** | 3 phút | **TV3** | Chạy Spark Batch `aggregate_merchant_totals.py`, mở `/credit_card/gold/merchant_totals.csv` qua WebHDFS; trình bày nhanh các phát hiện nổi bật Q1–Q10 trong `docs/report.md`. | Log đối soát `silver_count == gold_count`, `silver_sum_vnd == gold_sum_vnd` ở cả 3 cấp `day`/`month`/`year`, 1 file CSV UTF-8 đơn idempotent. Điểm nhấn Q1–Q10 trên tập gốc `19,963` dòng: giờ `06` chiếm `45.91%` (`z=+4.48`), `La Verne` dẫn đầu Q2, `ONLINE` có fraud `1.14%` (~8.4× baseline) & `26.28%` GD lớn `P95`, Q8 chuẩn hóa theo ngày quan sát biến `-59.66%` thô thành `+0.76%`/ngày cuối tuần. |
+| **5** | 3 phút | **TV1 & TV4** | Mở Airflow UI (`8081`) chỉ rõ DAG lịch ngày (`Asia/Ho_Chi_Minh`: `FX → Batch → Refresh`). Mở Power BI (Gold cuối ngày) và Dashboard Realtime (`S2-04`). | Power BI lọc `day`/`month`/`year` khớp bảng đối soát Gold CSV (`merchant_name` kiểu Text), minh chứng refresh + Gateway; Dashboard Realtime cập nhật tức thời từ `live-api` khi producer gửi thêm giao dịch mới. |
 
 ---
 
 ## 3. Kế hoạch dự phòng khi demo gặp sự cố
 
 1. **API Vietcombank timeout hoặc bị chặn mạng phòng thi:**
-   - Hệ thống tự động chuyển sang Web Scraping; nếu cả 2 lỗi mạng, job ghi log lỗi rõ ràng và dùng tỷ giá hợp lệ gần nhất trong `/credit_card/fx_rates` để luồng demo không bị đứng.
+   - Hệ thống tự chuyển sang Web Scraping; nếu cả hai lỗi mạng, job ghi log `ERROR` và dùng `cached_last_valid` trong `/credit_card/fx_rates` để luồng demo không đứng.
 2. **Power BI Service / Gateway mất kết nối mạng:**
-   - Chuyển sang Power BI Desktop bấm **Refresh** đọc trực tiếp từ `http://localhost:9870` (chứng minh dữ liệu mới lên ngay) + trình bày log `ViaApi` & `Scheduled` đã xác minh trong `powerbi/S1-04-access-check.md`.
-3. **Docker port proxy Windows bị treo (`Empty reply from server`):**
-   - Chạy nhanh `docker compose --profile hdfs --profile spark up -d --force-recreate` (sự cố đã ghi nhận và có cách xử lý sẵn từ `S1-04`).
+   - Chuyển sang Power BI Desktop bấm **Refresh** đọc trực tiếp từ `http://localhost:9870` + trình bày log `ViaApi` & `Scheduled` đã xác minh trong `powerbi/S1-04-access-check.md`.
+3. **Live API (`8090`) gián đoạn giữa buổi demo:**
+   - Chứng minh ngay tính chịu lỗi đã test ở `tests/S2-03-run.md`: Silver & Gold Batch vẫn chạy độc lập; bật lại container `live-api` và chạy lại `live_stream.py` cùng checkpoint → số liệu tự bắt kịp và khớp Gold không trùng lặp.
+4. **Docker port proxy Windows bị treo (`Empty reply from server`):**
+   - Chạy `docker compose --profile hdfs --profile spark up -d --force-recreate`.
 
 ---
 
 ## 4. Bộ câu hỏi vấn đáp trọng tâm & Gợi ý trả lời
 
-### Phần TV1 (Hạ tầng, Kafka, HDFS, Airflow DAG)
+### Phần TV1 (Hạ tầng, Kafka, HDFS, Airflow DAG, Live Feed `S2-03`)
 1. **Tại sao dùng Kafka chế độ KRaft thay vì ZooKeeper?**
-   - Kafka 3.8.1 hỗ trợ KRaft ổn định, bỏ bớt container ZooKeeper giúp giảm RAM/CPU cho máy sinh viên và đơn giản hóa cấu hình Docker Compose.
+   - Kafka 3.8.1 hỗ trợ KRaft ổn định, bỏ bớt container ZooKeeper giúp giảm RAM/CPU và đơn giản hóa cấu hình Docker Compose.
 2. **Tại sao tách 2 listener `localhost:9092` và `kafka:29092`?**
-   - Script Producer chạy trên máy host cần địa chỉ `localhost:9092`, trong khi Spark chạy trong mạng Docker `odap-net` kết nối nội bộ qua `kafka:29092`.
-3. **Làm sao chứng minh Producer phát theo chu kỳ ngẫu nhiên 1–5s?**
-   - Producer dùng `random.uniform(1, 5)` giữa hai lần gửi và in rõ thời gian nghỉ + offset/timestamp từng bản ghi ra log.
-4. **Airflow cấu hình múi giờ thế nào để chạy đúng cuối ngày giờ Việt Nam?**
-   - Thiết lập `TZ=Asia/Ho_Chi_Minh` và `AIRFLOW__CORE__DEFAULT_TIMEZONE=Asia/Ho_Chi_Minh` trong `docker-compose.yml` và khai báo DAG với timezone tương ứng.
+   - Producer chạy trên máy host dùng `localhost:9092`, còn Spark chạy trong mạng Docker `odap-net` dùng `kafka:29092`.
+3. **Làm sao chứng minh Producer phát theo chu kỳ ngẫu nhiên `1–5s`?**
+   - Producer dùng `random.uniform(1, 5)` giữa các bản ghi, đợi broker ACK từng bản ghi vào partition `0` và in rõ `wait_seconds` + offset ra log (`tests/S1-17-run.md` & `data/sample/S2-01-synthetic.md`).
+4. **Luồng Realtime `S2-03` làm sao tránh trùng lặp số liệu khi Spark retry hoặc replay?**
+   - Dịch vụ SQLite (`infra/live/store.py`) dùng khóa duy nhất `(topic, partition, offset)` và commit cả batch trước khi trả ACK cho Spark. Test replay toàn bộ `55` offset trong `tests/S2-03-run.md` cho kết quả `inserted=0` và tổng khớp 100% với Gold Batch.
+5. **Tại sao tách riêng `live_stream.py` (trigger `1s`) khỏi `silver_stream.py` (trigger `30s`)?**
+   - Nếu gộp chung trigger `1s` vào HDFS Silver sẽ sinh rất nhiều file Parquet nhỏ và lỗi API sẽ kéo sập cả luồng lưu trữ lõi. Tách riêng giúp đạt độ trễ feed `p95 = 2,688 ms` trong khi đường HDFS/Gold vẫn an toàn độc lập khi `live-api` ngừng.
 
-### Phần TV2 (Schema, Tỷ giá VCB, Spark Streaming)
-5. **Nếu một dòng vừa có `Is Fraud? = Yes` vừa có `Errors? = Bad PIN` thì xếp vào đâu?**
-   - Theo thứ tự ưu tiên trong `schemas/README.md`, `FRAUD` có độ ưu tiên cao hơn `POS_ERROR`, nên bản ghi đi vào Quarantine với lý do chính là `FRAUD` (và không trùng lặp 2 lần).
-6. **Vì sao phải có cả API và Web Scraping cho tỷ giá Vietcombank? Nếu cả hai cùng lỗi thì sao?**
-   - Theo yêu cầu đề HD10, API/XML là nguồn chính vì nhanh và ổn định cấu trúc; Web Scraping là dự phòng khi endpoint XML lỗi. Nếu cả hai đều hỏng (mất mạng/VCB bảo trì), hệ thống log cảnh báo rõ ràng và giữ tỷ giá hợp lệ gần nhất trong `/credit_card/fx_rates` để không gián đoạn xử lý ngày.
-7. **Checkpoint trong Spark Structured Streaming có tác dụng gì?**
-   - Lưu Kafka offsets và trạng thái micro-batch tại `/credit_card/checkpoints`; khi job tắt và khởi động lại, Spark đọc tiếp từ offset kế tiếp, tránh mất dữ liệu hoặc xử lý lại từ đầu.
-8. **Tại sao lấy `transaction_date` theo cột `Year/Month/Day` gốc chứ không lấy ngày hệ thống hiện tại?**
-   - Đề bài yêu cầu lưu ngày giao dịch thực tế phát sinh trên máy POS (`dd/MM/yyyy`) để thống kê chính xác theo ngày, tháng, năm của giao dịch.
+### Phần TV2 (Schema, Tỷ giá VCB, Spark Streaming, `S2-02`, Q5/Q7/Q9)
+6. **Nếu một dòng vừa có `Is Fraud? = Yes` vừa có `Errors? = Bad PIN` thì xếp vào đâu?**
+   - Theo thứ tự ưu tiên trong `schemas/README.md`, `FRAUD` ưu tiên cao hơn `POS_ERROR` khi định tuyến vào Quarantine (nhánh chính `FRAUD`, không đếm trùng). Tuy nhiên ở phân tích **Q9**, cả hai cờ nguyên bản đều được giữ để không bỏ sót lỗi POS đi kèm giao dịch gian lận.
+7. **Vì sao phải có cả API và Web Scraping cho tỷ giá Vietcombank? Nếu cả hai cùng lỗi thì sao?**
+   - API/XML là nguồn chính vì nhanh và chuẩn cấu trúc; Web Scraping là phương án dự phòng khi XML lỗi. Nếu cả hai đều lỗi, hệ thống log `ERROR` và dùng `cached_last_valid` gần nhất; nếu cache trống thì thoát khác `0` để Airflow chặn các task phụ thuộc (`tests/S1-13-run.md`).
+8. **Checkpoint trong Spark Structured Streaming có tác dụng gì?**
+   - Lưu Kafka offsets, trạng thái micro-batch và phiên bản tỷ giá ghim theo `batch_id` tại `/credit_card/checkpoints`; khi khởi động lại, Spark đọc tiếp đúng offset kế tiếp (`7→8` Silver, `6→7` Quarantine trong `tests/S1-17-run.md`).
+9. **Vì sao Sprint 2 thêm bảng `transaction_results` (`S2-02`) mà không thêm cột `User` trực tiếp vào Silver?**
+   - Để không phá vỡ hợp đồng 6 cột của Silver (`S1-02`) và toàn bộ pipeline Gold/Power BI đã ổn định, đồng thời cung cấp đủ `user_id`, `card`, thời gian và `result` cho các câu hỏi theo khách hàng (Q5, Q7, Q9).
 
-### Phần TV3 (Dữ liệu mẫu, Spark Batch, Gold CSV, Phân tích mở rộng)
-9. **Làm sao đảm bảo số liệu Gold chính xác và không bị nhân đôi khi Airflow chạy lại Batch trong ngày?**
-   - Job `aggregate_merchant_totals.py` dùng `decimal(28,0)` → `decimal(38,0)` (không dùng float tránh sai số làm tròn), bật `spark.sql.ansi.enabled=true` chống tràn số, tự đối soát `SUM`/`COUNT` của cả 3 cấp `day`/`month`/`year` với Silver trước khi xuất, và ghi ra thư mục tạm rồi `rename` nguyên tử thay thế đúng 1 file `/credit_card/gold/merchant_totals.csv` (idempotent).
-10. **Tại sao không dùng trực tiếp `df.write.csv(...)` ghi thẳng ra `/credit_card/gold/merchant_totals.csv`?**
-    - Spark `write.csv` tạo ra **thư mục** chứa `part-00000-*.csv` và `_SUCCESS`, không phải 1 file đơn. Đổi tên file `part-*.csv` duy nhất ra đúng đường dẫn file giúp cả WebHDFS `op=OPEN` lẫn Power BI đọc trực tiếp ổn định.
-11. **Giao dịch số tiền âm (vd. `$-99.00`) được xử lý thế nào ở Batch?**
-    - Theo hợp đồng `S1-02`, giao dịch hợp lệ có số tiền âm (hoàn tiền/đảo giao dịch) giữ nguyên dấu khi cộng `SUM` và vẫn tính là `1` giao dịch trong `COUNT`.
-12. **Trong phân tích mở rộng Q4 (tỷ lệ fraud), tại sao phải dùng mẫu số là tổng giao dịch trước lọc?**
-    - Nếu chỉ lấy Silver làm mẫu số thì Silver đã loại hết fraud rồi (tỷ lệ luôn 0%). Do đó mẫu số phải là tổng giao dịch hợp lệ cấu trúc trước lọc (`Silver + FRAUD + POS_ERROR`) và cần ngưỡng số giao dịch tối thiểu để tránh tỷ lệ ảo `100%` ở merchant chỉ có 1 giao dịch.
+### Phần TV3 (Dữ liệu mẫu, Spark Batch, Gold CSV, Phân tích mở rộng Q1–Q10)
+10. **Làm sao đảm bảo số liệu Gold chính xác và không bị nhân đôi khi Airflow chạy lại Batch trong ngày?**
+    - `aggregate_merchant_totals.py` dùng `decimal(28,0)` → `decimal(38,0)` (không dùng float), bật `spark.sql.ansi.enabled=true` chống tràn số, đối soát tự động `SUM`/`COUNT` cả 3 cấp `day`/`month`/`year` với Silver trước khi xuất, và ghi vào thư mục tạm rồi `rename` nguyên tử thay thế đúng 1 file `/credit_card/gold/merchant_totals.csv` (idempotent).
+11. **Tại sao không dùng trực tiếp `df.write.csv(...)` ghi thẳng ra `/credit_card/gold/merchant_totals.csv`?**
+    - `write.csv` tạo ra **thư mục** chứa `part-00000-*.csv` và `_SUCCESS`. Đổi tên nguyên tử ra 1 file đơn giúp WebHDFS `op=OPEN` và Power BI đọc trực tiếp ổn định.
+12. **Tại sao Q4 phải dùng mẫu số trước lọc và ngưỡng cỡ mẫu tối thiểu (`min_tx_threshold = 20`)?**
+    - Silver đã loại hết fraud nên mẫu số bắt buộc là tổng giao dịch hợp lệ cấu trúc trước lọc (`valid + fraud + pos_error`). Ngưỡng cỡ mẫu tối thiểu tránh báo động giả ở các điểm chỉ có 1–3 giao dịch: trên tập gốc `19,963` dòng, `Claremont` (`3/3 = 100%`) và `Chula Vista` (`1/1 = 100%`) được tách sang `INSUFFICIENT_SAMPLE`, làm nổi bật đúng điểm nóng thực sự là **`ONLINE` (`15/1,317 = 1.14%`, gấp 8.4× baseline `0.14%`)**.
+13. **Tại sao Q6 phải loại giao dịch số tiền âm, còn Gold/Q1/Q2/Q3/Q8 thì giữ?**
+    - Ở Gold và tổng hợp doanh số ròng, `642` giao dịch hoàn tiền (`-2.19` tỷ VNĐ) phải giữ dấu để khớp tổng tiền thực. Riêng Q6 định nghĩa "giao dịch mua giá trị lớn" theo phân vị (`P95 = 4.36M`, `P99 = 10.66M`); giữ số âm sẽ kéo lệch phân vị xuống thấp và sai tỷ trọng doanh số mua.
+14. **Tại sao Q8 phải chuẩn hóa theo số ngày dương lịch thực tế (`observed_days`)?**
+    - Một tuần có `5` ngày trong tuần và chỉ `2` ngày cuối tuần. Trên tập gốc, nếu nhìn tổng thô thì cuối tuần thấp hơn `-59.66%` VNĐ, nhưng sau khi chia cho số ngày quan sát (`4,446` vs `1,780` ngày), bình quân cuối tuần thực chất **cao hơn nhẹ** (`+1.94%` GD/ngày, `+0.76%` VNĐ/ngày).
+15. **Tại sao trong Q2, `La Verne` (`31k` dân) lại vượt xa `San Diego` (`1.39M` dân)?**
+    - Tập CSV gốc chỉ gồm giao dịch của `1` chủ thẻ (`User 0`) sinh sống tại cụm phía Đông Los Angeles (`La Verne`, `Mira Loma`, `Monterey Park` chiếm `85.46%` giá trị vật lý). Nhóm chỉ rõ giới hạn dữ liệu này thay vì suy diễn sai quy luật nhân khẩu học chung.
 
-### Phần TV4 (Power BI & Refresh tự động)
-13. **Vì sao trong Power BI phải ép `merchant_name` thành kiểu Text và lọc 1 `period_grain`?**
-    - `Merchant Name` có các mã 19 chữ số (vd. `-727612092139916043`), nếu để số sẽ bị mất độ chính xác; còn Gold CSV gom cả 3 cấp `day`, `month`, `year` trong cùng 1 bảng nên nếu không lọc 1 `period_grain` thì tổng sẽ bị cộng 3 lần.
-14. **Vì sao cần thêm `127.0.0.1 namenode datanode` vào file `hosts` Windows và dùng Personal Gateway?**
-    - WebHDFS của Hadoop redirect luồng tải dữ liệu từ `namenode:9870` sang hostname nội bộ `datanode:9864`; ngoài Docker Windows không phân giải được `datanode` nếu thiếu dòng `hosts`. Còn Power BI Service chạy trên cloud không tự truy cập được `localhost` nên cần Personal Gateway làm cầu nối.
-15. **Xử lý việc tích hợp Airflow làm mới Power BI thế nào khi tài khoản trường không cấp Service Principal?**
-    - Đã xác minh ở `S1-04`: Refresh API hoạt động với tài khoản người dùng (`MicrosoftPowerBIMgmt`, `ViaApi Completed`), còn với vận hành tự động không tương tác thì cấu hình **Scheduled refresh** ngay sau khung giờ DAG Airflow và để task trong DAG ghi nhận trạng thái / kích hoạt khi có quyền phù hợp.
+### Phần TV4 (Power BI, Refresh tự động & Dashboard Realtime)
+16. **Vì sao trong Power BI phải ép `merchant_name` thành kiểu Text và lọc 1 `period_grain`?**
+    - `Merchant Name` có mã 19 chữ số âm (`-727612092139916043`), nếu để kiểu số sẽ bị mất độ chính xác; còn Gold CSV gom chung 3 cấp `day`/`month`/`year` nên phải lọc 1 `period_grain` để không cộng dồn 3 lần.
+17. **Vì sao cần thêm `127.0.0.1 namenode datanode` vào `hosts` Windows và dùng Personal Gateway?**
+    - WebHDFS redirect từ `namenode:9870` sang `datanode:9864` (hostname nội bộ Docker); còn Power BI Service trên cloud không tự gọi tới `localhost` được nên cần Personal Gateway làm cầu nối.
+18. **Xử lý tích hợp Airflow làm mới Power BI thế nào khi tài khoản trường không cấp Service Principal?**
+    - Đã xác minh ở `S1-04`: Refresh API chạy thành công với tài khoản người dùng (`MicrosoftPowerBIMgmt`), còn với vận hành tự động không tương tác thì kết hợp **Scheduled refresh** ngay sau khung giờ DAG Airflow (`06:00` → `07:00 UTC+7`) cùng task ghi nhận trạng thái trong DAG.
