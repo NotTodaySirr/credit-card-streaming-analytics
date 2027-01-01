@@ -13,8 +13,10 @@
 
 | Option | Power BI connector | URL | Status |
 | :--- | :--- | :--- | :--- |
-| A (primary) | **Hadoop File (HDFS)** | `http://localhost:9870` + folder `/credit_card/gold/...` | ☑ OK (Desktop + Service refresh via gateway, 2026-12-18) |
-| B (fallback) | **Web** + `Csv.Document` | `http://localhost:9870/webhdfs/v1/credit_card/gold/smoke_test/smoke_test_gold.csv?op=OPEN` | ☐ OK ☐ Fail |
+| A (Desktop only) | **Hadoop File (HDFS)** | `http://localhost:9870/webhdfs/v1` + folder `/credit_card/gold/...` | Desktop OK. The parameterised S1-11 query was refused by Service refresh (2027-01-01) |
+| B (primary) | **Web** + `Csv.Document` | `http://localhost:9870/webhdfs/v1/credit_card/gold/smoke_test/smoke_test_gold.csv?op=OPEN` | ☑ OK (Desktop + Service refresh via gateway) |
+
+> **Correction from S1-14 (2027-01-01):** this file originally recorded option A as the source of the successful 2026-12-18 refreshes. The gateway log shows source kind `Web` for those runs, which is option B. Use option B for anything that must refresh in Service.
 
 **Prerequisite on the Windows host (Administrator):** add to `C:\Windows\System32\drivers\etc\hosts`:
 ```text
@@ -27,7 +29,7 @@ Reason: WebHDFS `op=OPEN` redirects from `namenode:9870` to `datanode:9864`; wit
 Option A — folder via Hadoop File connector (handles Spark `part-*.csv` output):
 ```powerquery
 let
-    HdfsUrl   = "http://localhost:9870",                       // parameter: HdfsBaseUrl
+    HdfsUrl   = "http://localhost:9870/webhdfs/v1",            // without /webhdfs/v1: 404 Not Found
     GoldPath  = "/credit_card/gold/smoke_test",                 // parameter: GoldFolder
     Files     = Hdfs.Files(HdfsUrl & GoldPath),
     CsvFiles  = Table.SelectRows(Files, each Text.EndsWith([Name], ".csv")),
@@ -59,7 +61,7 @@ in
 | Workspace name | | Not "My workspace" (service principal can't access it) |
 | Workspace role of TV4 | ☐ Admin ☐ Member ☐ Contributor | |
 | Other members added | | |
-| Gateway type | ☑ Personal mode ☐ Standard ☐ Not needed | Needed because source is `localhost`. A standard-mode gateway (`odap-gw-laptop`) was also registered as a fallback but has no connection configured |
+| Gateway type | ☑ Personal mode ☐ Standard ☐ Not needed | Needed because source is `localhost`. A standard-mode gateway (`odap-gw-laptop`) was registered as a fallback. S1-14 uses it with the Web connection `hdfs-gold-merchant-totals` (2027-01-01) |
 | Gateway host machine | TV4 laptop | Must be ON, Docker stack running, gateway running during refresh |
 | Entra ID app registration | ☐ Created ☐ Not allowed by tenant ☑ Not attempted | Skipped by decision (school tenant); Refresh API to be tested with user account via `MicrosoftPowerBIMgmt` |
 | Service principal enabled for Power BI APIs (tenant admin setting) | ☐ Yes ☐ No ☐ Unknown | |
@@ -90,6 +92,7 @@ in
 | :--- | :--- | :--- |
 | Docker Desktop port proxy got stuck after containers restarted (`Empty reply from server` on 9870/9864/8080 from host while NameNode was healthy inside) | Power BI: "HDFS cannot connect to server 'localhost'" | `docker compose --profile hdfs --profile spark up -d --force-recreate` |
 | Personal gateway configurator showed "Gateway was not found"; Service showed "Not reachable". Log: service returned 0 personal gateways for the user → configurator re-created the gateway on every sign-in → old relay invalidated (`RelayNotFoundException`) | Service could not reach gateway | Stop opening/re-configuring the configurator; leave gateway running and wait 3–5 min → Service showed "Running on" |
+| Personal gateway "Not reachable" again on 2027-01-01, although its process was running | Service refresh failed: "Your data gateway is offline or couldn't be reached" | Map the semantic model to the standard gateway `odap-gw-laptop`. When adding the connection, tick **Skip test connection**, because Service drops `?op=OPEN` from the URL and WebHDFS then returns 400 |
 | Docker Desktop not running after machine restart | Credentials test: "Unable to connect to the remote server" (HTTP 400) | Start Docker Desktop + recreate containers; enable "Start Docker Desktop when you sign in" |
 | Refresh depends on TV4 laptop being ON with Docker + gateway running | Scheduled/API refresh fails if laptop is off | Keep laptop on during scheduled window / demo; check `docker compose ps` before refresh |
 
@@ -101,8 +104,8 @@ Fallback options if Refresh API is not permitted:
 
 ## 5. Conclusion
 
-- **Chosen approach:** Power BI **Hadoop File (HDFS)** connector → WebHDFS `http://localhost:9870` (hosts entry `127.0.0.1 namenode datanode` required), refreshed in Service through a **personal-mode gateway** on the TV4 laptop.
-- **Gateway required:** ☑ Yes ☐ No — source is `localhost`; personal gateway works (On-demand, Scheduled and API refresh all Completed).
+- **Chosen approach:** Power BI **Web** connector → WebHDFS file URL with `?op=OPEN` (hosts entry `127.0.0.1 namenode datanode` required), refreshed in Service through a gateway on the TV4 laptop. S1-04 used the personal-mode gateway. S1-14 uses the standard gateway `odap-gw-laptop`.
+- **Gateway required:** ☑ Yes ☐ No — source is `localhost`; the personal gateway worked on 2026-12-18 (On-demand, Scheduled and API refresh all Completed).
 - **Refresh API usable:** ☑ Yes, with a **signed-in user account** (`MicrosoftPowerBIMgmt`). ☐ No service principal (app registration not attempted on school tenant) → Airflow cannot call the API unattended. Recommended for `S1-15`: rely on **Scheduled refresh** timed after the DAG's batch step, and have `refresh_powerbi_dataset` log/verify only; revisit if a service principal becomes available.
-- **Operational constraint:** refresh succeeds only while the TV4 laptop is on, Docker Desktop + `odap-*` containers are up, and the personal gateway is running.
+- **Operational constraint:** refresh succeeds only while the TV4 laptop is on, Docker Desktop + `odap-*` containers are up, and the gateway used by the semantic model is running.
 - **Handed off to:** TV1 (`S1-13` DAG hook), TV4 (`S1-11`, `S1-14`, `S1-15`)
