@@ -11,7 +11,8 @@ docker exec --env-file .env odap-spark-master /opt/spark/bin/spark-submit --mast
 Mỗi 30 giây, driver phân loại tối đa 500 message theo schemas/README.md.
 Silver dùng silver.schema.json. Quarantine lưu topic, partition, offset,
 raw_value dạng binary và reason. HDFS_TRANSACTION_RESULTS_DIR lưu User, thẻ,
-ngày giờ và kết quả SUCCESS, FRAUD hoặc POS_ERROR của từng giao dịch theo
+ngày giờ, merchant, số tiền USD, kết quả SUCCESS, FRAUD hoặc POS_ERROR và hai cờ
+độc lập is_fraud, has_pos_error của từng giao dịch trước lọc theo
 transaction_results.schema.json. Nếu .env chưa có biến này, job dùng
 HDFS_BASE_DIR/transaction_results. Ba thư mục chứa Parquet, mỗi batch có dữ liệu
 ghi một file cho mỗi nhánh tương ứng. HDFS rename công bố file hoàn chỉnh.

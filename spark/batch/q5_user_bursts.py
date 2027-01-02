@@ -63,29 +63,21 @@ def find_bursts(results: DataFrame, window_seconds: int, min_transactions: int) 
     )
 
 
-def bounded(low: int, high: int):
-    def parse(text: str) -> int:
-        value = int(text)
-        if not low <= value <= high:
-            raise argparse.ArgumentTypeError(f"expected {low} to {high}, got {value}")
-        return value
-    return parse
-
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     # argparse also validates string defaults, so a bad .env value stops the job.
-    parser.add_argument("--window-minutes", type=bounded(1, 1440),
+    parser.add_argument("--window-minutes", type=tables.whole_number("Q5_WINDOW_MINUTES", 1, 1440),
                         default=os.getenv("Q5_WINDOW_MINUTES") or "5")
-    parser.add_argument("--min-transactions", type=bounded(2, 1000),
+    parser.add_argument("--min-transactions",
+                        type=tables.whole_number("Q5_MIN_TRANSACTIONS", 2, 1000),
                         default=os.getenv("Q5_MIN_TRANSACTIONS") or "3")
     tables.add_common_arguments(parser)
     return parser.parse_args(argv)
 
 
 def run(spark, args: argparse.Namespace) -> list:
-    source = tables.known_users(tables.load_tables(spark, args).results)
+    source = tables.known_users(tables.load_results(spark, args))
     print(f"[S2-05] window={args.window_minutes} min, "
           f"threshold={args.min_transactions} successful transactions per User", flush=True)
     bursts = find_bursts(source, args.window_minutes * 60, args.min_transactions)

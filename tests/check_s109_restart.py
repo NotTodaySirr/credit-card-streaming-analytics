@@ -3,6 +3,7 @@ import json
 import os
 import sys
 from collections import Counter
+from decimal import Decimal
 
 sys.path.insert(0, "/opt/spark-apps/streaming")
 import silver_stream as job
@@ -66,7 +67,11 @@ def check(spark, phase):
             v = c["value"]
             clock = v["Time"] if len(v["Time"]) == 8 else v["Time"] + ":00"
             expected.append((topic, 0, i, v["User"], v["Card"],
-                             f"{int(v['Day']):02}/{int(v['Month']):02}/{v['Year']}", clock, result))
+                             f"{int(v['Day']):02}/{int(v['Month']):02}/{v['Year']}", clock, result,
+                             *(v[k].strip() for k in ("Merchant Name", "Merchant City",
+                                                      "Merchant State", "Zip", "MCC", "Use Chip")),
+                             Decimal(v["Amount"].strip().lstrip("$")), v["Errors?"].strip(),
+                             v["Is Fraud?"].strip().lower() == "yes", bool(v["Errors?"].strip())))
     assert Counter(map(tuple, results.collect())) == Counter(expected)
     print(f"PASS {phase}: silver={len(ordered)-len(rejected)} quarantine={len(rejected)} "
           f"results={len(expected)}")

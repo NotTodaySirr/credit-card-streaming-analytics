@@ -8,6 +8,16 @@
     { "name": "card", "type": "string", "nullable": false, "metadata": {} },
     { "name": "transaction_date", "type": "string", "nullable": false, "metadata": {} },
     { "name": "transaction_time", "type": "string", "nullable": false, "metadata": {} },
-    { "name": "result", "type": "string", "nullable": false, "metadata": {} }
+    { "name": "result", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "merchant_name", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "merchant_city", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "merchant_state", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "zip", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "mcc", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "use_chip", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "amount_usd", "type": "decimal(16,2)", "nullable": false, "metadata": {} },
+    { "name": "pos_errors", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "is_fraud", "type": "boolean", "nullable": false, "metadata": {} },
+    { "name": "has_pos_error", "type": "boolean", "nullable": false, "metadata": {} }
   ]
 }
