@@ -58,7 +58,7 @@ Gửi một JSON object UTF-8 vào value của từng message trên topic cấu 
 
 Stream áp dụng tỷ giá USD/VND đang có hiệu lực cho ngày xử lý theo `Asia/Ho_Chi_Minh`. Khi cần, dùng tỷ giá hợp lệ cuối cùng theo quy tắc FX của dự án. Nếu chưa có tỷ giá hợp lệ, lỗi thuộc vận hành và cần xử lý lại trước khi ghi Silver. Giữ cùng phiên bản tỷ giá khi thử lại một micro-batch để kết quả quy đổi nhất quán.
 
-## Kết quả giao dịch — phân tích theo User
+## Kết quả giao dịch — dữ liệu trước lọc
 
 [Spark StructType JSON](transaction_results.schema.json) quy định bảng Parquet tại `HDFS_TRANSACTION_RESULTS_DIR`. Mỗi message Kafka hợp lệ có đúng một dòng, kể cả giao dịch không thành công. Bảng này tách riêng nên Silver và Gold giữ nguyên hợp đồng.
 
@@ -69,9 +69,17 @@ Stream áp dụng tỷ giá USD/VND đang có hiệu lực cho ngày xử lý th
 | `card` | string | Giá trị `Card`. Mã này chỉ là số thứ tự thẻ của từng User nên cần ghép với `user_id` |
 | `transaction_date` | string | `dd/MM/yyyy`, theo giao dịch gốc |
 | `transaction_time` | string | `HH:mm:ss`, theo giao dịch gốc |
-| `result` | string | `SUCCESS`, `FRAUD` hoặc `POS_ERROR` |
+| `result` | string | `SUCCESS`, `FRAUD` hoặc `POS_ERROR`, chỉ giữ lý do chính |
+| `merchant_name`, `merchant_city` | string | Giá trị `Merchant Name`, `Merchant City` |
+| `merchant_state`, `zip`, `mcc`, `use_chip` | string | Giá trị gốc sau trim, có thể rỗng |
+| `amount_usd` | decimal(16,2) | `Amount` bỏ dấu `$`, có thể âm. Chưa quy đổi VND vì giao dịch bị loại không cần tỷ giá |
+| `pos_errors` | string | Nội dung `Errors?` sau trim, rỗng nếu không có lỗi |
+| `is_fraud` | boolean | `true` khi `Is Fraud?` là `Yes` |
+| `has_pos_error` | boolean | `true` khi `pos_errors` khác rỗng |
 
 - `result` theo đúng thứ tự phân loại ở trên. Giao dịch vừa fraud vừa lỗi POS có kết quả `FRAUD`.
+- Hai cờ `is_fraud` và `has_pos_error` độc lập với nhau. Giao dịch trên có cả hai cờ là `true`. Khi đếm lỗi POS, dùng `has_pos_error`, không dùng `result = 'POS_ERROR'`.
+- Các cột sau `result` được thêm sau. File Parquet cũ không có chúng và đọc ra `null`. Muốn có đủ cột, phát lại topic với checkpoint và các thư mục đầu ra mới.
 - `MALFORMED_JSON` và `INVALID_RECORD` chỉ nằm ở Quarantine vì không có đủ thông tin tin cậy.
 - Đối soát: số dòng `SUCCESS` bằng số dòng Silver. Số dòng `FRAUD` và `POS_ERROR` bằng số dòng cùng lý do ở Quarantine.
 - Để sắp xếp theo thời gian, dùng `to_timestamp(concat_ws(' ', transaction_date, transaction_time), 'dd/MM/yyyy HH:mm:ss')`.
