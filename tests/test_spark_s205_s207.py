@@ -11,18 +11,16 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
-try:
-    import pyspark  # noqa: F401
-except ModuleNotFoundError:
+# A host may have pyspark but not the Java and Hadoop versions of the image.
+if not Path("/opt/spark-apps").is_dir():
     raise unittest.SkipTest("Run with spark-submit in odap-spark-master")
 
-ROOT = Path(__file__).resolve().parents[1]
-DOCKER = Path("/opt/spark-apps").is_dir()
-sys.path.insert(0, "/opt/spark-apps/batch" if DOCKER else str(ROOT / "spark/batch"))
-SAMPLE = Path("/opt/spark-data" if DOCKER else ROOT / "data") / "sample/synthetic_pos_transactions.csv"
+sys.path.insert(0, "/opt/spark-apps/batch")
+SAMPLE = Path("/opt/spark-data/sample/synthetic_pos_transactions.csv")
 
 import q5_user_bursts as q5  # noqa: E402
 import q7_q9_fraud_users as q79  # noqa: E402
@@ -75,6 +73,15 @@ class AnalyticsTests(unittest.TestCase):
     def results(self, rows):
         return self.spark.createDataFrame(rows, RESULT)
 
+    def attempt(self, offset, user, fraud=False, error=False, merchant="m", city="ONLINE"):
+        result = "FRAUD" if fraud else "POS_ERROR" if error else "SUCCESS"
+        return ("t", 0, offset, user, "0", "01/01/2027", "10:00:00", result, merchant, city, "",
+                "", "5411", "Chip Transaction", Decimal("1.00"), "Bad PIN" if error else "",
+                fraud, error)
+
+    def attempts(self, rows):
+        return self.spark.createDataFrame(rows, tables.contract("transaction_results.schema.json"))
+
     def test_q5_sample_and_admin_window(self):
         rows = self.run_q5("--window-minutes", "5", "--min-transactions", "3")
         self.assertEqual([tuple(r.values()) for r in rows], [
@@ -102,11 +109,27 @@ class AnalyticsTests(unittest.TestCase):
         with mock.patch.dict(os.environ, Q5_WINDOW_MINUTES="", Q5_MIN_TRANSACTIONS=""):
             args = q5.parse_args([])
             self.assertEqual((args.window_minutes, args.min_transactions), (5, 3))
-        for key, value in (("Q5_WINDOW_MINUTES", "0"), ("Q5_WINDOW_MINUTES", "x"),
-                           ("Q5_MIN_TRANSACTIONS", "1")):
-            with mock.patch.dict(os.environ, {key: value}), self.assertRaises(SystemExit), \
-                    contextlib.redirect_stderr(io.StringIO()):
-                q5.parse_args([])
+
+    def test_invalid_settings_stop_before_spark(self):
+        bad = ("0", "-5", "1441", "x", "5.5", "1_0", " ", "5 # minutes", '"5"', "9" * 30)
+        cases = [(q5, "Q5_WINDOW_MINUTES", "--window-minutes", v) for v in bad]
+        cases += [(q5, "Q5_MIN_TRANSACTIONS", "--min-transactions", v) for v in ("1", "1001", "x")]
+        cases += [(q79, "FRAUD_MIN_ATTEMPTS", "--min-attempts", v) for v in ("0", "-1", "x")]
+        for module, key, option, value in cases:
+            for env, argv in (({key: value}, []), ({}, [f"{option}={value}"])):
+                with self.subTest(key=key, value=value, argv=argv), \
+                        mock.patch.dict(os.environ, env), \
+                        mock.patch.object(tables, "open_session") as session, \
+                        contextlib.redirect_stderr(io.StringIO()) as err:
+                    with self.assertRaises(SystemExit) as stop:
+                        module.main(argv)
+                    self.assertEqual(stop.exception.code, 2)
+                    session.assert_not_called()
+                    self.assertIn(key, err.getvalue())
+                    self.assertIn(repr(value), err.getvalue())
+        # A valid option still wins over a bad .env value.
+        with mock.patch.dict(os.environ, Q5_WINDOW_MINUTES="x"):
+            self.assertEqual(q5.parse_args(["--window-minutes", "4"]).window_minutes, 4)
 
     def test_q5_matches_reference(self):
         rng, start = random.Random(5), datetime(2027, 1, 1, 23, 30)  # crosses midnight
@@ -136,13 +159,19 @@ class AnalyticsTests(unittest.TestCase):
 
     def test_q7_q9_sample_from_parquet(self):
         # Use the same Parquet layout as HDFS instead of the CSV shortcut.
-        source = tables.tables_from_pos_csv(self.spark, str(SAMPLE))
+        source = tables.results_from_pos_csv(self.spark, str(SAMPLE))
         options = ["--output-dir", str(self.out), "--min-attempts", "5"]
-        for name in ("results", "quarantine", "silver"):
+        silver = source.filter("result = 'SUCCESS'").selectExpr(
+            "card", "transaction_date", "transaction_time", "merchant_name", "merchant_city",
+            "cast(amount_usd * 25000 as decimal(28,0)) amount_vnd")
+        for name, frame in (("results", source), ("silver", silver)):
             path = str(self.out / name)
-            getattr(source, name).write.parquet("file://" + path)
+            frame.write.parquet("file://" + path)
             options += [f"--{name}-path", path]
-        q79.run(self.spark, q79.parse_args(options))
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            q79.run(self.spark, q79.parse_args(options))
+        self.assertNotIn("WARNING", log.getvalue())
 
         hours = self.read("q7_fraud_by_hour.csv")
         self.assertEqual([h["hour_of_day"] for h in hours], [str(i) for i in range(24)])
@@ -154,6 +183,16 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual([(c["hour_of_day"], c["merchant_city"], c["fraud_count"])
                           for c in cells if c["fraud_count"] != "0"],
                          [("21", "Seattle", "4"), ("21", "Austin", "1")])
+        self.assertEqual([tuple(m.values()) for m in self.read("q7_fraud_by_merchant.csv")], [
+            ("9001", "1", "26", "4", "15.3846", "80.0", "ABNORMAL_REVIEW"),
+            ("9004", "1", "1", "1", "100.0", "20.0", "INSUFFICIENT_SAMPLE"),
+            ("9002", "1", "23", "0", "0.0", "0.0", "NORMAL_SUFFICIENT_SAMPLE"),
+            ("9003", "1", "4", "0", "0.0", "0.0", "INSUFFICIENT_SAMPLE")])
+        pairs = self.read("q7_fraud_by_hour_merchant.csv")
+        self.assertEqual(sum(int(c["attempt_count"]) for c in pairs), 54)
+        self.assertEqual([(c["hour_of_day"], c["merchant_name"], c["fraud_count"])
+                          for c in pairs if c["fraud_count"] != "0"],
+                         [("21", "9001", "4"), ("21", "9004", "1")])
         self.assertEqual([tuple(u.values()) for u in self.read("q9_user_distribution.csv")], [
             ("102", "15", "13", "0", "2", "0", "0.0", "13.3333",
              "NORMAL_SUFFICIENT_SAMPLE", "ABNORMAL_REVIEW"),
@@ -166,24 +205,51 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(self.read("q9_summary.csv")[0], dict(
             user_count="4", min_attempts="5", attempt_count="54", fraud_count="5",
             raw_error_count="3", mean_fraud_per_user="1.25", mean_error_per_user="0.75",
-            baseline_fraud_rate_pct="9.2593", baseline_error_rate_pct="5.5556",
+            overall_fraud_rate_pct="9.2593", overall_error_rate_pct="5.5556",
+            # (5/13) / 4 Users, and (2/15 + 1/13) / 4 Users
+            mean_user_fraud_rate_pct="9.6154", mean_user_error_rate_pct="5.2564",
             high_fraud_user_count="1", high_error_user_count="2"))
 
-    def test_no_failures_blank_user_and_missing_quarantine(self):
-        ok = ("t", 0, 0, "1", "0", "01/01/2027", "10:00:00", "SUCCESS")
-        blank = ("t", 0, 1, "", "0", "01/01/2027", "10:00:00", "SUCCESS")
-        rejected = q79.rejected_attempts(self.spark.createDataFrame(
-            [], "topic string, partition int, offset long, raw_value binary, reason string"))
-        silver = self.spark.createDataFrame([("10:00:00", "ONLINE")],
-                                            "transaction_time string, merchant_city string")
-        hours, _ = q79.analyze_q7(q79.fraud_by_hour_city(silver, rejected), 1)
-        row = hours.collect()[10]
+    def test_q9_average_rates_differ(self):
+        # u1: 1 fraud in 10 attempts. u2: 1 fraud in 2 attempts, which also has a POS error.
+        rows = [self.attempt(i, "u1", fraud=i == 0) for i in range(10)]
+        rows += [self.attempt(10, "u2", fraud=True, error=True), self.attempt(11, "u2")]
+        users, summary = q79.analyze_q9(self.attempts(rows), 1)
+        row = summary.first()
+        self.assertEqual((row.overall_fraud_rate_pct, row.mean_user_fraud_rate_pct),
+                         (16.6667, 30.0))  # 2/12 and (10% + 50%) / 2
+        self.assertEqual((row.overall_error_rate_pct, row.mean_user_error_rate_pct),
+                         (8.3333, 25.0))  # 1/12 and (0% + 50%) / 2
+        self.assertEqual({r.user_id: r.fraud_status for r in users.collect()},
+                         {"u1": "NORMAL_SUFFICIENT_SAMPLE", "u2": "ABNORMAL_REVIEW"})
+
+    def test_q7_merchant_with_several_cities(self):
+        rows = [self.attempt(0, "1", fraud=True, merchant="m1", city="A"),
+                self.attempt(1, "1", merchant="m1", city="B"),
+                self.attempt(2, "1", merchant="m2", city="A")]
+        merchants = q79.analyze_q7(self.attempts(rows), 2)["q7_fraud_by_merchant"].collect()
+        self.assertEqual([tuple(r) for r in merchants], [
+            ("m1", 2, 2, 1, 50.0, 100.0, "ABNORMAL_REVIEW"),
+            ("m2", 1, 1, 0, 0.0, 0.0, "INSUFFICIENT_SAMPLE")])
+
+    def test_no_fraud_blank_user_and_old_files(self):
+        frame = self.attempts([self.attempt(0, "1"), self.attempt(1, "")])
+        row = q79.analyze_q7(frame, 1)["q7_fraud_by_hour"].collect()[10]
         self.assertEqual((row.fraud_rate_pct, row.fraud_share_pct, row.review_status),
                          (0.0, None, "NORMAL_SUFFICIENT_SAMPLE"))
-        users, _ = q79.analyze_q9(tables.known_users(self.results([ok, blank])), rejected, 1)
+        users, _ = q79.analyze_q9(tables.known_users(frame), 1)
         self.assertEqual([r.user_id for r in users.collect()], ["1"])
-        with self.assertRaisesRegex(ValueError, "no quarantine row"):
-            q79.analyze_q9(self.results([ok, (*blank[:3], "1", *blank[4:7], "FRAUD")]), rejected, 1)
+        # A file from before S2-02 was extended has only the first eight columns.
+        old, silver = str(self.out / "old"), str(self.out / "silver")
+        frame.select(*frame.columns[:8]).write.parquet("file://" + old)
+        self.spark.createDataFrame([], tables.contract("silver.schema.json")).write.parquet(
+            "file://" + silver)
+        args = q79.parse_args(["--results-path", old, "--silver-path", silver,
+                               "--output-dir", str(self.out)])
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log), self.assertRaisesRegex(ValueError, "2 .* no flags"):
+            q79.run(self.spark, args)
+        self.assertIn("Silver has 0 rows but transaction_results has 2", log.getvalue())
 
 
 if __name__ == "__main__":

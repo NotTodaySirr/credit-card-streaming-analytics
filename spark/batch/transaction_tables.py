@@ -1,7 +1,7 @@
 """Shared input and output for the S2-05 and S2-07 analytics jobs.
 
-Both jobs read the tables that S1-09 and S2-02 publish on HDFS. With --pos-csv they
-build the same tables from a POS CSV using the S1-09 rules, so a full dataset can be
+Both jobs read the transaction_results table that S1-09 publishes on HDFS (S2-02). With
+--pos-csv they build the same table from a POS CSV using the S1-09 rules, so a full dataset can be
 analysed without replaying it through Kafka.
 """
 
@@ -12,13 +12,14 @@ import csv
 import io
 import json
 import os
+import re
 import sys
 import uuid
-from dataclasses import dataclass
 from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from pyspark.sql.types import StructType
 
 _THIS_DIR = Path(__file__).resolve().parent
 for _path in (_THIS_DIR, _THIS_DIR.parent / "streaming"):
@@ -30,11 +31,15 @@ from aggregate_merchant_totals import build_spark_session, normalize_spark_path 
 KEY = ["topic", "partition", "offset"]
 
 
-@dataclass(frozen=True)
-class Tables:
-    results: DataFrame  # schemas/transaction_results.schema.json
-    quarantine: DataFrame  # topic, partition, offset, raw_value, reason
-    silver: DataFrame  # transaction_time and merchant_city are enough here
+def whole_number(env_key: str, low: int, high: int):
+    """argparse type for an admin setting. A bad value names the .env key to fix."""
+    def parse(text: str) -> int:
+        # int() alone would also accept forms such as 1_0.
+        if re.fullmatch(r"[0-9]{1,9}", text.strip()) and low <= int(text) <= high:
+            return int(text)
+        raise argparse.ArgumentTypeError(
+            f"expected a whole number from {low} to {high}, got {text!r} (.env key: {env_key})")
+    return parse
 
 
 def add_common_arguments(parser: argparse.ArgumentParser) -> None:
@@ -46,8 +51,8 @@ def add_common_arguments(parser: argparse.ArgumentParser) -> None:
 
     parser.add_argument("--results-path",
                         default=location("HDFS_TRANSACTION_RESULTS_DIR", "transaction_results"))
-    parser.add_argument("--quarantine-path", default=location("HDFS_QUARANTINE_DIR", "quarantine"))
-    parser.add_argument("--silver-path", default=location("HDFS_SILVER_DIR", "silver"))
+    parser.add_argument("--silver-path", default=location("HDFS_SILVER_DIR", "silver"),
+                        help="Only used to check that the results table is complete")
     parser.add_argument("--output-dir", default=location("HDFS_GOLD_DIR", "gold") + "/analytics")
     parser.add_argument("--pos-csv", help="Analyse this local POS CSV instead of the HDFS tables")
 
@@ -59,41 +64,41 @@ def open_session(app_name: str) -> SparkSession:
     return spark
 
 
-def load_tables(spark: SparkSession, args: argparse.Namespace) -> Tables:
+def contract(name: str) -> StructType:
+    from silver_stream import SCHEMAS
+
+    return StructType.fromJson(json.loads((SCHEMAS / name).read_text(encoding="utf-8")))
+
+
+def load_results(spark: SparkSession, args: argparse.Namespace) -> DataFrame:
+    """Every valid transaction before filtering, as in transaction_results.schema.json."""
     if args.pos_csv:
-        return tables_from_pos_csv(spark, args.pos_csv)
+        return results_from_pos_csv(spark, args.pos_csv)
     # Do not cache frames built on these. Nested cached plans can hang in Spark 3.5.4
     # with adaptive execution. Spark lists the files once here, so recomputing is safe.
-    # S1-09 publishes quarantine, then results, then Silver. List results first so
-    # every failed result already has its quarantine payload.
-    results = spark.read.parquet(normalize_spark_path(args.results_path))
-    quarantine = spark.read.parquet(normalize_spark_path(args.quarantine_path))
-    silver = spark.read.parquet(normalize_spark_path(args.silver_path))
-    return Tables(results, quarantine, silver)
+    # The explicit schema reads columns that an older file lacks as null.
+    results = (spark.read.schema(contract("transaction_results.schema.json"))
+               .parquet(normalize_spark_path(args.results_path)))
+    silver = (spark.read.schema(contract("silver.schema.json"))
+              .parquet(normalize_spark_path(args.silver_path))).count()
+    success = results.filter(F.col("result") == "SUCCESS").count()
+    if silver != success:
+        print(f"[analytics] WARNING: Silver has {silver} rows but transaction_results has "
+              f"{success} successes. S1-09 may be publishing a batch, or its checkpoint "
+              "predates transaction_results and those batches are missing here.", flush=True)
+    return results
 
 
-def tables_from_pos_csv(spark: SparkSession, path: str) -> Tables:
+def results_from_pos_csv(spark: SparkSession, path: str) -> DataFrame:
     from silver_stream import examine
 
-    results, quarantine, silver = [], [], []
+    rows = []
     with open(path, encoding="utf-8-sig", newline="") as stream:
         for offset, row in enumerate(csv.DictReader(stream)):
-            raw = json.dumps(row).encode()
-            outcome, attempt = examine(raw)
-            key = ("csv", 0, offset)
+            attempt = examine(json.dumps(row).encode())[1]
             if attempt:
-                results.append((*key, *attempt))
-            if isinstance(outcome, str):
-                quarantine.append((*key, raw, outcome))
-            else:
-                silver.append((outcome[2], outcome[4]))
-    key_ddl = "topic string, partition int, offset long, "
-    return Tables(
-        spark.createDataFrame(results, key_ddl + "user_id string, card string, "
-                              "transaction_date string, transaction_time string, result string"),
-        spark.createDataFrame(quarantine, key_ddl + "raw_value binary, reason string"),
-        spark.createDataFrame(silver, "transaction_time string, merchant_city string"),
-    )
+                rows.append(("csv", 0, offset, *attempt))
+    return spark.createDataFrame(rows, contract("transaction_results.schema.json"))
 
 
 def known_users(results: DataFrame) -> DataFrame:
