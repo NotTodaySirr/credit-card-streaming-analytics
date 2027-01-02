@@ -26,7 +26,7 @@ Home → Transform data → **Manage Parameters → New**:
 | Name | Type | Current value |
 | :--- | :--- | :--- |
 | `GoldSource` | Text | S1-11: full local path, e.g. `D:\...\credit-card-streaming-analytics\data\sample\sample_gold_merchant_totals.csv` |
-| | | S1-14: HDFS **folder** URL, `http://localhost:9870/credit_card/gold` (no file name, no `/webhdfs/v1`) |
+| | | S1-14: full WebHDFS **file** URL, `http://localhost:9870/webhdfs/v1/credit_card/gold/merchant_totals.csv?op=OPEN` |
 
 ---
 
@@ -55,9 +55,13 @@ in
     Typed
 ```
 
-> The HDFS branch uses the **Hadoop File (HDFS)** connector (option A in `S1-04-access-check.md`, verified in Desktop and Service). It needs the `127.0.0.1 namenode datanode` hosts entry. This exact query has not yet been run against HDFS Gold; verify it in S1-14.
+> **Use this query for the local S1-11 file only.** S1-14 tested the HDFS branch on 2027-01-01. It loads in Desktop when the folder URL includes `/webhdfs/v1`, but Power BI Service refuses to refresh it ("dynamic data source").
 >
-> If Power BI Service rejects the conditional source during S1-14 refresh ("dynamic data source"), replace the `Source` step with the HDFS branch only.
+> For HDFS, set `GoldSource` to the file URL in §2 and replace the whole `Source` step with the line below. The other steps stay the same. This version refreshed in Service through the `odap-gw-laptop` gateway. It needs the `127.0.0.1 namenode datanode` hosts entry.
+>
+> ```powerquery
+>     Source   = Web.Contents(GoldSource),
+> ```
 
 ---
 
