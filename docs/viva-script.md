@@ -71,26 +71,30 @@
 8. **Checkpoint trong Spark Structured Streaming có tác dụng gì?**
    - Lưu Kafka offsets, trạng thái micro-batch và phiên bản tỷ giá ghim theo `batch_id` tại `/credit_card/checkpoints`; khi khởi động lại, Spark đọc tiếp đúng offset kế tiếp (`7→8` Silver, `6→7` Quarantine trong `tests/S1-17-run.md`).
 9. **Vì sao Sprint 2 thêm bảng `transaction_results` (`S2-02`) mà không thêm cột `User` trực tiếp vào Silver?**
-   - Để không phá vỡ hợp đồng 6 cột của Silver (`S1-02`) và toàn bộ pipeline Gold/Power BI đã ổn định, đồng thời cung cấp đủ `user_id`, `card`, thời gian và `result` cho các câu hỏi theo khách hàng (Q5, Q7, Q9).
+   - Để không phá vỡ hợp đồng 6 cột của Silver (`S1-02`) và toàn bộ pipeline Gold/Power BI đã ổn định, đồng thời lưu đầy đủ `18` cột (gồm `user_id`, `card`, `merchant_*`, `amount_usd` và 2 cờ độc lập `is_fraud`, `has_pos_error`) cho Q5, Q7, Q9.
+10. **Trong Q5, quản trị viên muốn đổi cửa sổ 5 phút thành 3 phút có phải sửa code không? Kết quả trên tập gốc thế nào?**
+   - Không cần sửa code — chỉ sửa biến `Q5_WINDOW_MINUTES` / `Q5_MIN_TRANSACTIONS` trong `.env` (hoặc truyền CLI `--window-minutes`). Giá trị sai làm job thoát sớm với mã lỗi `2` trước khi mở Spark. Trên tập gốc, cửa sổ `3` phút bắt được `28` chuỗi (`0.43%`), còn `5` phút bắt được `54` chuỗi (`0.86%`, trong đó `46/54` bắt đầu ở giờ `13`).
+11. **Ở Q9, tại sao phải phân biệt `overall_fraud_rate_pct` với `mean_user_fraud_rate_pct`?**
+   - `overall_fraud_rate_pct` chia tổng fraud cho tổng giao dịch toàn tập (phản ánh đúng trọng số khối lượng), còn `mean_user_fraud_rate_pct` tính trung bình cộng tỷ lệ của từng user nên dễ bị kéo lệch bởi user chỉ có 1–2 giao dịch. Vì vậy nhãn `ABNORMAL_REVIEW` luôn so với `overall_*`.
 
 ### Phần TV3 (Dữ liệu mẫu, Spark Batch, Gold CSV, Phân tích mở rộng Q1–Q10)
-10. **Làm sao đảm bảo số liệu Gold chính xác và không bị nhân đôi khi Airflow chạy lại Batch trong ngày?**
+12. **Làm sao đảm bảo số liệu Gold chính xác và không bị nhân đôi khi Airflow chạy lại Batch trong ngày?**
     - `aggregate_merchant_totals.py` dùng `decimal(28,0)` → `decimal(38,0)` (không dùng float), bật `spark.sql.ansi.enabled=true` chống tràn số, đối soát tự động `SUM`/`COUNT` cả 3 cấp `day`/`month`/`year` với Silver trước khi xuất, và ghi vào thư mục tạm rồi `rename` nguyên tử thay thế đúng 1 file `/credit_card/gold/merchant_totals.csv` (idempotent).
-11. **Tại sao không dùng trực tiếp `df.write.csv(...)` ghi thẳng ra `/credit_card/gold/merchant_totals.csv`?**
+13. **Tại sao không dùng trực tiếp `df.write.csv(...)` ghi thẳng ra `/credit_card/gold/merchant_totals.csv`?**
     - `write.csv` tạo ra **thư mục** chứa `part-00000-*.csv` và `_SUCCESS`. Đổi tên nguyên tử ra 1 file đơn giúp WebHDFS `op=OPEN` và Power BI đọc trực tiếp ổn định.
-12. **Tại sao Q4 phải dùng mẫu số trước lọc và ngưỡng cỡ mẫu tối thiểu (`min_tx_threshold = 20`)?**
+14. **Tại sao Q4 phải dùng mẫu số trước lọc và ngưỡng cỡ mẫu tối thiểu (`min_tx_threshold = 20`)?**
     - Silver đã loại hết fraud nên mẫu số bắt buộc là tổng giao dịch hợp lệ cấu trúc trước lọc (`valid + fraud + pos_error`). Ngưỡng cỡ mẫu tối thiểu tránh báo động giả ở các điểm chỉ có 1–3 giao dịch: trên tập gốc `19,963` dòng, `Claremont` (`3/3 = 100%`) và `Chula Vista` (`1/1 = 100%`) được tách sang `INSUFFICIENT_SAMPLE`, làm nổi bật đúng điểm nóng thực sự là **`ONLINE` (`15/1,317 = 1.14%`, gấp 8.4× baseline `0.14%`)**.
-13. **Tại sao Q6 phải loại giao dịch số tiền âm, còn Gold/Q1/Q2/Q3/Q8 thì giữ?**
+15. **Tại sao Q6 phải loại giao dịch số tiền âm, còn Gold/Q1/Q2/Q3/Q8 thì giữ?**
     - Ở Gold và tổng hợp doanh số ròng, `642` giao dịch hoàn tiền (`-2.19` tỷ VNĐ) phải giữ dấu để khớp tổng tiền thực. Riêng Q6 định nghĩa "giao dịch mua giá trị lớn" theo phân vị (`P95 = 4.36M`, `P99 = 10.66M`); giữ số âm sẽ kéo lệch phân vị xuống thấp và sai tỷ trọng doanh số mua.
-14. **Tại sao Q8 phải chuẩn hóa theo số ngày dương lịch thực tế (`observed_days`)?**
+16. **Tại sao Q8 phải chuẩn hóa theo số ngày dương lịch thực tế (`observed_days`)?**
     - Một tuần có `5` ngày trong tuần và chỉ `2` ngày cuối tuần. Trên tập gốc, nếu nhìn tổng thô thì cuối tuần thấp hơn `-59.66%` VNĐ, nhưng sau khi chia cho số ngày quan sát (`4,446` vs `1,780` ngày), bình quân cuối tuần thực chất **cao hơn nhẹ** (`+1.94%` GD/ngày, `+0.76%` VNĐ/ngày).
-15. **Tại sao trong Q2, `La Verne` (`31k` dân) lại vượt xa `San Diego` (`1.39M` dân)?**
+17. **Tại sao trong Q2, `La Verne` (`31k` dân) lại vượt xa `San Diego` (`1.39M` dân)?**
     - Tập CSV gốc chỉ gồm giao dịch của `1` chủ thẻ (`User 0`) sinh sống tại cụm phía Đông Los Angeles (`La Verne`, `Mira Loma`, `Monterey Park` chiếm `85.46%` giá trị vật lý). Nhóm chỉ rõ giới hạn dữ liệu này thay vì suy diễn sai quy luật nhân khẩu học chung.
 
 ### Phần TV4 (Power BI, Refresh tự động & Dashboard Realtime)
-16. **Vì sao trong Power BI phải ép `merchant_name` thành kiểu Text và lọc 1 `period_grain`?**
-    - `Merchant Name` có mã 19 chữ số âm (`-727612092139916043`), nếu để kiểu số sẽ bị mất độ chính xác; còn Gold CSV gom chung 3 cấp `day`/`month`/`year` nên phải lọc 1 `period_grain` để không cộng dồn 3 lần.
-17. **Vì sao cần thêm `127.0.0.1 namenode datanode` vào `hosts` Windows và dùng Personal Gateway?**
-    - WebHDFS redirect từ `namenode:9870` sang `datanode:9864` (hostname nội bộ Docker); còn Power BI Service trên cloud không tự gọi tới `localhost` được nên cần Personal Gateway làm cầu nối.
-18. **Xử lý tích hợp Airflow làm mới Power BI thế nào khi tài khoản trường không cấp Service Principal?**
+18. **Vì sao trong Power BI phải ép `merchant_name` thành kiểu Text, dùng `HASONEVALUE` và lọc 1 `period_grain`?**
+    - `Merchant Name` có mã 19 chữ số âm (`-727612092139916043`), nếu để kiểu số sẽ bị mất độ chính xác; còn Gold CSV gom chung 3 cấp `day`/`month`/`year` nên trong `S1-11`, mọi measure DAX đều bọc `IF(HASONEVALUE(gold_merchant_totals[period_grain]), ...)` kết hợp slicer Single Select để tuyệt đối không cộng dồn 3 lần.
+19. **Vì sao cần thêm `127.0.0.1 namenode datanode` vào `hosts` Windows và chuyển sang Web connector (`Web.Contents` WebHDFS `?op=OPEN`) trên Power BI Service?**
+    - WebHDFS redirect từ `namenode:9870` sang `datanode:9864` (hostname nội bộ Docker); ngoài ra Power BI Service từ chối refresh truy vấn `Hdfs.Files` từ `S1-11`, nên ở `S1-14` TV4 chuyển sang Web connector đọc trực tiếp `merchant_totals.csv?op=OPEN` qua Personal Gateway và đã kiểm chứng refresh thành công (`10,084,500 → 11,084,500 VND`).
+20. **Xử lý tích hợp Airflow làm mới Power BI thế nào khi tài khoản trường không cấp Service Principal?**
     - Đã xác minh ở `S1-04`: Refresh API chạy thành công với tài khoản người dùng (`MicrosoftPowerBIMgmt`), còn với vận hành tự động không tương tác thì kết hợp **Scheduled refresh** ngay sau khung giờ DAG Airflow (`06:00` → `07:00 UTC+7`) cùng task ghi nhận trạng thái trong DAG.

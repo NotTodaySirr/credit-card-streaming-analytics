@@ -62,7 +62,8 @@ Based on `powerbi/S1-04-access-check.md`:
 - **Important collision guard with `smoke_test_gold.csv`:**
   `infra/hadoop/init-hdfs.sh` creates `/credit_card/gold/smoke_test/smoke_test_gold.csv`. Because `Hdfs.Files("http://localhost:9870/credit_card/gold")` lists files recursively, **always filter explicitly by `[Name] = "merchant_totals.csv"`** (instead of `Text.EndsWith([Name], ".csv")` + `{0}`) so Power BI never accidentally picks `smoke_test_gold.csv`.
 
-### Power Query (M) — Option A (Hadoop File connector, recommended per `S1-04`)
+### Power Query (M) — Option A (Hadoop File connector — Power BI Desktop local check)
+> **Service refresh note (`S1-14`):** Power BI Service rejects scheduled/on-demand refresh on `Hdfs.Files(...)` queries from `S1-11`. Use **Option B (`Web.Contents` over WebHDFS `?op=OPEN`)** below for Power BI Service + Gateway refresh.
 ```powerquery
 let
     HdfsUrl   = HdfsBaseUrl,                                     // e.g. "http://localhost:9870"
@@ -83,7 +84,7 @@ in
     Typed
 ```
 
-### Power Query (M) — Option B (Direct WebHDFS single file)
+### Power Query (M) — Option B (Direct WebHDFS single file via Web connector — **recommended for Power BI Service refresh per `S1-14`**)
 ```powerquery
 let
     Url      = "http://localhost:9870/webhdfs/v1/credit_card/gold/merchant_totals.csv?op=OPEN",

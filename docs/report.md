@@ -1,17 +1,21 @@
 # BÁO CÁO ĐỒ ÁN MÔN HỌC — CSC17106 (HD10)
 ## Hệ thống Xử lý & Phân tích Dữ liệu Giao dịch Thẻ Tín dụng Thời gian thực
 
-> **Trạng thái: BẢN NHÁP GẦN HOÀN CHỈNH (WIP — cập nhật 01/01/2027).** Đã tích hợp đầy đủ kiến trúc, triển khai, runbook, biên bản kiểm thử `S1-01`–`S1-10`, `S1-13`, `S1-17` (4/4 lỗi môi trường đã xử lý, `29/29` unit test host & toàn bộ test Spark/HDFS/Airflow đạt), cùng `S2-01` (`SCRUM-25`), `S2-02` (`SCRUM-26`), `S2-03` (`SCRUM-27` live feed + đo độ trễ `p95 = 2,688 ms`) và **kết quả thực nghiệm đầy đủ trên cả tập giả lập `S2-01` (54 dòng) lẫn tập dữ liệu gốc `19,963` dòng cho Q1, Q2, Q3, Q4, Q6, Q8**. Các thẻ `[TODO]` còn lại chỉ chờ: Power BI & Refresh (`S1-11`, `S1-14`, `S1-15`), Dashboard Realtime (`S2-04` / `SCRUM-28`), E2E trên HDFS thật (`S1-16` / `SCRUM-19`), Q5/Q7/Q9 (`SCRUM-29`, `SCRUM-31`) và MSSV 4 thành viên. Xem danh sách chi tiết tại [`docs/tv3-pending-status.md`](./tv3-pending-status.md).
+> **Trạng thái: BẢN NHÁP GẦN HOÀN CHỈNH (WIP — cập nhật 02/01/2027).** Đã tích hợp đầy đủ kiến trúc, triển khai, runbook, biên bản kiểm thử `S1-01`–`S1-11`, `S1-13`, `S1-17`, `S2-01`, `S2-02`, `S2-03` (live feed `p95 = 2,688 ms`), `S2-05`, `S2-06`, `S2-07`, `S2-08`, và **trọn bộ 10/10 câu phân tích Q1–Q10 trên cả tập giả lập `S2-01` lẫn tập dữ liệu gốc `19,963` dòng**. Các thẻ `[TODO]` còn lại chỉ chờ: merge `S1-14` + hoàn tất `S1-15` & Dashboard Realtime `S2-04` (`SCRUM-28` từ TV4), biên bản E2E trên HDFS thật (`S1-16` / `SCRUM-19` từ TV1), và điền Họ tên/MSSV 4 thành viên. Xem danh sách chi tiết tại [`docs/tv3-pending-status.md`](./tv3-pending-status.md).
 
 - **Môn học:** CSC17106 – Xử lý phân tích dữ liệu trực tuyến
 - **Mã đề:** HD10 (`TH #9 – #10`)
 - **Giảng viên phụ trách:** Phạm Minh Tú (`pmtu@fit.hcmus.edu.vn`)
 - **Kho mã nguồn:** `https://github.com/NotTodaySirr/credit-card-streaming-analytics`
-- **Thành viên thực hiện:** `[TODO: Bổ sung MSSV và họ tên đầy đủ cho 4 thành viên]`
-  - **TV1 — Tuan Vo:** Hạ tầng Docker, Kafka POS Producer, HDFS, Airflow DAG, dữ liệu giả lập `S2-01`, realtime feed & đo độ trễ `S2-03`, chạy thử E2E (`S1-01`, `S1-05`, `S1-06`, `S1-13`, `S1-16`, `S2-01`, `S2-03`)
-  - **TV2 — Võ Quốc Triệu:** Hợp đồng dữ liệu, tỷ giá USD/VND Vietcombank, Spark Structured Streaming, sửa lỗi `S1-17`, schema `S2-02`, phân tích Q5/Q7/Q9 (`S1-02`, `S1-07`, `S1-08`, `S1-09`, `S1-17`, `S2-02`, `S2-05`, `S2-07`)
-  - **TV3 — vothang4105:** Dữ liệu mẫu & ca tính tay, Spark Batch Gold CSV, phân tích mở rộng Q1/Q2/Q3/Q4/Q6/Q8/Q10, tổng hợp báo cáo & kịch bản vấn đáp (`S1-03`, `S1-10`, `S1-12`, `S1-18`, `S1-20`, `S2-06`, `S2-08`, `S2-09`)
-  - **TV4 — Vinh Khánh:** Kiểm tra kết nối HDFS/Power BI, báo cáo Power BI, tích hợp refresh, dashboard realtime `S2-04`, đóng gói Moodle (`S1-04`, `S1-11`, `S1-14`, `S1-15`, `S1-19`, `S2-04`)
+
+### Thông tin nhóm thực hiện
+
+| Vai trò | Họ và tên | MSSV | GitHub / Jira | Phân công chính |
+| :---: | :--- | :---: | :--- | :--- |
+| **TV1** | `[TODO: Điền họ tên TV1]` | `[TODO: Điền MSSV]` | `NotTodaySirr` (`Tuan Vo`) | Hạ tầng Docker, Kafka POS Producer, HDFS, Airflow DAG, `S2-01`, Live Feed `S2-03`, E2E (`S1-01`, `S1-05`, `S1-06`, `S1-13`, `S1-16`, `S2-01`, `S2-03`) |
+| **TV2** | `[TODO: Điền họ tên TV2]` | `[TODO: Điền MSSV]` | `SaintKaiser` (`Võ Quốc Triệu`) | Hợp đồng dữ liệu, tỷ giá VCB, Spark Streaming, `S1-17`, `S2-02`, phân tích Q5/Q7/Q9 (`S1-02`, `S1-07`, `S1-08`, `S1-09`, `S1-17`, `S2-02`, `S2-05`, `S2-07`) |
+| **TV3** | `[TODO: Điền họ tên TV3]` | `[TODO: Điền MSSV]` | `vothang4105` | Dữ liệu mẫu & ca tính tay, Spark Batch Gold CSV, phân tích Q1/Q2/Q3/Q4/Q6/Q8/Q10, báo cáo & vấn đáp (`S1-03`, `S1-10`, `S1-12`, `S1-18`, `S1-20`, `S2-06`, `S2-08`, `S2-09`) |
+| **TV4** | `[TODO: Điền họ tên TV4]` | `[TODO: Điền MSSV]` | `venncoder08` (`Vinh Khánh`) | Kiểm tra kết nối HDFS/Power BI, báo cáo Power BI `S1-11`/`S1-14`, Refresh `S1-15`, Dashboard Realtime `S2-04`, đóng gói Moodle (`S1-04`, `S1-11`, `S1-14`, `S1-15`, `S1-19`, `S2-04`) |
 
 ---
 
@@ -100,8 +104,8 @@ Chi tiết đầy đủ nằm tại `schemas/README.md`, `schemas/*.schema.json`
    5. **Silver (hợp lệ)** — `Is Fraud? = No`, `Errors?` rỗng, qua toàn bộ kiểm tra. Số tiền âm (`$-99.00`) và `0` được giữ nguyên dấu khi tính `SUM` và tính là `1` giao dịch trong `COUNT`.
 3. **Silver (`silver.schema.json` — Parquet):**
    - `card` (`string`), `transaction_date` (`string`, `dd/MM/yyyy`), `transaction_time` (`string`, `HH:mm:ss`), `merchant_name` (`string`), `merchant_city` (`string`), `amount_vnd` (`decimal(28,0)`, làm tròn `HALF_UP` đến đồng).
-4. **Transaction Results (`transaction_results.schema.json` — `S2-02` / PR #12):**
-   - Giữ 8 cột `topic`, `partition`, `offset`, `user_id`, `card`, `transaction_date`, `transaction_time`, `result` phục vụ các bài toán theo `User` (như Q5, Q7, Q9) mà không làm phá vỡ schema 6 cột của Silver.
+4. **Transaction Results (`transaction_results.schema.json` — `S2-02` PR #12 & mở rộng PR #17):**
+   - Giữ **18 cột** cho mọi giao dịch hợp lệ cấu trúc trước lọc (`topic`, `partition`, `offset`, `user_id`, `card`, `transaction_date`, `transaction_time`, `result`, `merchant_name`, `merchant_city`, `merchant_state`, `zip`, `mcc`, `use_chip`, `amount_usd`, `pos_errors`, cùng 2 cờ độc lập `is_fraud` và `has_pos_error`) phục vụ Q5, Q7, Q9 mà không làm phá vỡ schema 6 cột của Silver.
 5. **Gold (`gold.schema.json` — 1 file CSV UTF-8 tại `/credit_card/gold/merchant_totals.csv`):**
    - Khóa dòng: `(period_grain, period_start, merchant_name)` với `period_grain ∈ {day, month, year}`, `period_start` dạng `yyyy-MM-dd` (ngày giao dịch / đầu tháng / đầu năm).
    - Chỉ số: `total_amount_vnd` (`decimal(38,0)`), `transaction_count` (`long`). Không sinh dòng cho nhóm rỗng; báo lỗi nếu tràn kiểu số.
@@ -152,12 +156,16 @@ Chi tiết đầy đủ nằm tại `schemas/README.md`, `schemas/*.schema.json`
 
 ### 4.4. Power BI & Điều phối hằng ngày bằng Airflow (TV4 & TV1 — `S1-04`, `S1-11`, `S1-13`, `S1-14`, `S1-15`, `S2-04`)
 - **Kết quả kiểm tra kết nối HDFS & quyền Power BI (`S1-04`, `17–18/12/2026` tại `powerbi/S1-04-access-check.md`):**
-  - Phương án chính: Connector **Hadoop File (HDFS)** trỏ `http://localhost:9870` (`127.0.0.1 namenode datanode` trong `hosts` Windows và lọc rõ `[Name] = "merchant_totals.csv"` tránh nhầm `smoke_test_gold.csv`).
-  - Làm mới trên Power BI Service qua **On-premises Data Gateway (Personal mode)** đã kiểm chứng On-demand refresh, Scheduled refresh (`07:00 UTC+7`) và Refresh API qua `MicrosoftPowerBIMgmt`. Do tenant trường không cấp Service Principal không tương tác, `S1-15` kết hợp Scheduled refresh ngay sau DAG Airflow (`06:00 UTC+7`).
+  - Đã xác minh đường đọc WebHDFS qua `http://localhost:9870` (yêu cầu `127.0.0.1 namenode datanode` trong `hosts` Windows và lọc đúng file `merchant_totals.csv` để tránh nhầm `smoke_test_gold.csv`), cùng **On-premises Data Gateway (Personal mode)** hỗ trợ On-demand refresh, Scheduled refresh (`07:00 UTC+7`) và Refresh API (`MicrosoftPowerBIMgmt`). Do tenant trường không cấp Service Principal không tương tác, `S1-15` kết hợp Scheduled refresh ngay sau DAG Airflow (`06:00 UTC+7`).
+- **Báo cáo Power BI trang Merchant trên Gold mẫu (`S1-11` — đã merge `main` PR #15, xác minh `01/01/2027`):**
+  - File `powerbi/S1-11-merchant-gold-report.pbix` và tài liệu dựng báo cáo `powerbi/S1-11-report-build.md` tham số hóa nguồn bằng `GoldSource`, ép kiểu `merchant_name` là **Text** (giữ nguyên toàn bộ 19 chữ số âm như `-727612092139916043`), và dùng hàm DAX `IF(HASONEVALUE(gold_merchant_totals[period_grain]), ...)` kết hợp slicer `period_grain` ở chế độ Single Select để tuyệt đối không cộng dồn 3 cấp `day`/`month`/`year`.
+  - **Đối soát ảnh chụp (`powerbi/evidence/S1-11-day.png`, `S1-11-month.png`, `S1-11-year.png`):** cả 3 cấp (`day`: 7 dòng, `month`: 6 dòng, `year`: 5 dòng) đều khớp tuyệt đối **`10,084,500 VND`** và **`8` giao dịch**, bao gồm giao dịch âm `-2,475,000 VND` của merchant `2027553650310142703`.
+- **Kết nối HDFS Gold & Refresh (`S1-14`, `S1-15`) & Dashboard Realtime (`S2-04`):**
+  - Nhánh `feature/S1-14-powerbi-hdfs-gold` của TV4 đã chuyển sang đọc `merchant_totals.csv?op=OPEN` bằng **Web connector (WebHDFS)** (khắc phục việc Power BI Service từ chối refresh truy vấn `Hdfs.Files`) và xác minh refresh qua gateway `odap-gw-laptop` (`10,084,500 → 11,084,500 VND`); đang chờ merge PR & đối soát trên Gold thật từ `S1-12`.
+  - `[TODO: Sau khi TV4 merge S1-14/S1-15 và hoàn tất S2-04, bổ sung ảnh đối soát Gold thật 19,362 dòng, kết quả gắn S1-15 vào Airflow DAG và ảnh trước/sau + đo độ trễ UI dashboard realtime]`
 - **Airflow DAG lịch ngày (`S1-13` — PR #10 & chạy lại `30/12/2026`):**
   - `airflow/dags/credit_card_daily.py` (`06:00 Asia/Ho_Chi_Minh`, `catchup=False`, `max_active_runs=1`) chạy chuỗi `fetch_fx_rate` → `run_spark_batch_gold_export` → `refresh_powerbi_dataset` (tạm `skipped` chờ TV4 gắn `S1-15`).
   - Pass toàn diện ngày `29/12/2026` (`tests/S1-13-run.md`: scheduled `60.70s`, manual rerun `49.91s`, scheduler `06:00 +07` `67.48s`, lỗi FX chặn downstream) và chạy lại pass ngày `30/12/2026` (`tests/S1-17-run.md`).
-- **Báo cáo Power BI (`S1-11`, `S1-14`), Refresh (`S1-15`) & Dashboard Realtime (`S2-04`):** `[TODO: Bổ sung mô tả trang Merchant, slicer day/month/year, ảnh Power BI khớp Gold thật, kết quả S1-15 và ảnh trước/sau + đo độ trễ hiển thị UI của dashboard realtime từ TV4]`
 
 ---
 
@@ -222,7 +230,9 @@ python spark/batch/extended_analytics.py --engine python --silver-path data/samp
 - [x] **Lọc fraud/lỗi & khởi động lại với checkpoint (`S1-08`, `S1-09`):** Pass ngày `30/12/2026` (`tests/S1-17-run.md`): S1-08 đọc `15` message (`13 SCHEMA_OK`, `1 INVALID_RECORD`, `1 MALFORMED_JSON`); S1-09 restart checkpoint `7→8` Silver và `6→7` Quarantine.
 - [x] **Realtime Live Feed & đo độ trễ (`S2-03` / `SCRUM-27`):** Pass ngày `31/12/2026` (`tests/S2-03-run.md`, `tests/S2-03-latency.csv`): `54/54` offsets, **min `867 ms`**, **median `1,857 ms`**, **p95 `2,688 ms`** (`≤ 3s` ngân sách feed), **max `5,222 ms`**, API outage recovery & replay-safe khớp Gold (`48` GD / `69,625,000 VND`).
 - [x] **Spark Batch idempotent & Airflow DAG lịch ngày (`S1-10`, `S1-13`, `S1-17`):** `test_spark_batch_s1_10.py --with-hdfs` đạt `ALL TESTS PASSED` ngày `30/12/2026`; `airflow dags test credit_card_daily` khớp 18/18 dòng Gold CSV (`tests/S1-13-run.md`, `tests/S1-17-run.md`); `[TODO: bổ sung lượt chạy chốt trên tập Silver đầy đủ 19,362 dòng S1-12 & ảnh WebHDFS]`.
-- [ ] **Power BI hiển thị số liệu mới khớp Gold, Refresh & Dashboard Realtime (`S1-11`, `S1-14`, `S1-15`, `S1-16`, `S2-04`):** `[TODO: chèn ảnh báo cáo Power BI thật, log refresh và ảnh dashboard realtime trước/sau kèm độ trễ UI từ TV4]`
+- [x] **Báo cáo Power BI trên Gold mẫu (`S1-11` — PR #15):** Đã xác minh ngày `01/01/2027` (`powerbi/S1-11-report-build.md`, `powerbi/S1-11-merchant-gold-report.pbix`, 3 ảnh `S1-11-{day,month,year}.png` khớp tuyệt đối `10,084,500 VND` & `8` GD, gồm giá trị âm `-2,475,000` và `merchant_name` kiểu Text).
+- [x] **Phân tích Q5, Q7, Q9 trên Spark 3.5.4 (`S2-05`, `S2-07` — PR #16 & #17):** `8/8` test Spark pass ngày `02/01/2027` (`tests/test_spark_s205_s207.py`, `docs/analytics-S2-05-S2-07.md`), `check_s109_restart.py` pass với schema `transaction_results` 18 cột.
+- [ ] **Power BI kết nối Gold thật, Refresh tự động & Dashboard Realtime (`S1-14`, `S1-15`, `S1-16`, `S2-04`):** `[TODO: merge PR S1-14, bổ sung ảnh Power BI khớp Gold thật 19,362 dòng, log S1-15 và ảnh trước/sau + độ trễ UI dashboard realtime từ TV4]`
 
 ### 6.3. Danh sách lỗi phát sinh & khắc phục (`S1-17` — PR #11)
 | STT | Khâu | Mô tả sự cố | Nguyên nhân & Cách khắc phục | Trạng thái |
@@ -321,9 +331,17 @@ python spark/batch/extended_analytics.py --engine python --silver-path data/samp
   - Các thành phố cỡ mẫu nhỏ (`Claremont` `3/3`, `Chula Vista` `1/1`, `Pasadena` `1/1`, `Corona` `3/6`, `Upland` `3/6`) được gắn `INSUFFICIENT_SAMPLE` thay vì báo động giả `100%` — chứng minh hiệu quả trực tiếp của cơ chế tách cỡ mẫu.
   - Ở cấp merchant, có tổng cộng **`7` merchant** đủ mẫu vượt baseline (`ABNORMAL_REVIEW`), dẫn đầu là `-8566951830324093739` (`10.00%`) và `1715299929786123066` (`5.77%`).
 
-### 7.5. Q5 — Phát hiện người dùng giao dịch tần suất cao bất thường (`S2-05` / `SCRUM-29` — TV2)
-- **Định nghĩa & mốc kiểm chứng `S2-01`:** Đếm cụm `≥ 3` giao dịch **thành công** theo từng **`User`** (không tách theo `Card`) trong cửa sổ trượt đóng `5` phút (`≤ 300` giây), đối chiếu độ nhạy với cửa sổ `3` phút (`180` giây). Trên `S2-01`, kỳ vọng phát hiện User `101` ngày thứ Sáu (đổi thẻ lúc `10:00`, `10:02`, `10:04`) và User `103` ngày thứ Bảy (`300s`), loại User `103` ngày Chủ nhật (`301s`); cửa sổ `3` phút không bắt được cụm nào.
-- **Kết quả triển khai & số liệu tập gốc:** `[TODO: Ghép kết quả, bảng kiểm chứng và nhận xét từ TV2 (SCRUM-29)]`
+### 7.5. Q5 — Phát hiện người dùng giao dịch tần suất cao bất thường (`S2-05` / `SCRUM-29` — TV2, PR #16 & #17)
+- **Phương pháp & tham số quản trị (`spark/batch/q5_user_bursts.py`, chi tiết tại `docs/analytics-S2-05-S2-07.md`):** Đếm cụm `≥ Q5_MIN_TRANSACTIONS` (mặc định `3`) giao dịch `SUCCESS` theo từng **`User`** (gộp mọi `Card` của user đó) trong cửa sổ trượt đóng `Q5_WINDOW_MINUTES` (mặc định `5` phút = `≤ 300s`, gộp các cửa sổ giao nhau thành 1 chuỗi). Admin chỉnh ngưỡng trực tiếp qua `.env` hoặc CLI (`--window-minutes`, `--min-transactions`) mà không cần sửa code; giá trị sai dừng ngay với mã thoát `2` trước khi khởi động Spark.
+- **Kiểm chứng logic trên `S2-01`:** Cửa sổ `5` phút phát hiện đúng **User `101`** (thứ Sáu `10:00–10:04`, đổi `2` thẻ) và **User `103`** (thứ Bảy, đúng `300s`); cửa sổ `3` phút không bắt được chuỗi nào; cửa sổ `6` phút thêm User `103` Chủ nhật (`301s`).
+- **Kết quả thực nghiệm trên tập dữ liệu gốc (`19,362` giao dịch thành công của `User 0`):**
+
+| Cửa sổ trượt (`Q5_WINDOW_MINUTES`) | Số chuỗi phát hiện | Số GD nằm trong chuỗi | Tỷ trọng trên `19,362` GD thành công |
+| :---: | ---: | ---: | ---: |
+| **`3` phút** | `28` | `84` | `0.43%` |
+| **`5` phút** *(mặc định)* | **`54`** | **`166`** | **`0.86%`** |
+
+- **Nhận xét:** Nới cửa sổ từ `3` lên `5` phút làm số chuỗi tăng gần gấp đôi (`28 → 54`, gồm `50` chuỗi `3` GD và `4` chuỗi `4` GD). Có **`46/54` chuỗi bắt đầu trong giờ `13`** (giờ đông thứ hai của User 0) và `15` chuỗi dùng từ `2` thẻ trở lên — cho thấy nhiều chuỗi phản ánh thói quen mua sắm buổi trưa chứ không mặc nhiên là gian lận. *(Lưu ý: dấu thời gian trong CSV gốc chỉ có độ phân giải đến phút, nên các ca sát biên cửa sổ có sai số tối đa dưới `1` phút.)*
 
 ### 7.6. Q6 — Giao dịch giá trị lớn bất thường (`S2-06` / `SCRUM-30`)
 - **Phương pháp (`spark/batch/q2_q6_city_large_analytics.py`, chi tiết tại `docs/analytics-S2-06-q2-q6.md`):** Chỉ xét giao dịch mua hợp lệ `amount_vnd > 0` (**loại trừ hoàn tiền/không dương** để tránh méo phân phối), đánh giá theo ngưỡng cố định (`S2-01`) và phân vị `P95` / `P99` (tập gốc).
@@ -334,9 +352,23 @@ python spark/batch/extended_analytics.py --engine python --silver-path data/samp
     - **Địa điểm / kênh tập trung nhất:** `La Verne` (`288` GD = `30.77%`), **`ONLINE`** (`246` GD = **`26.28%`** số lượng & `24.26%` giá trị lớn — cao gần gấp **3–4 lần** tỷ trọng số lượng chung của `ONLINE` là `6.5%`), và `Mira Loma` (`130` GD = `13.89%`).
   - **Mốc `P99` (`≥ 10,659,113 VND`, tương đương `~$426.36`):** **`188` GD (`1.00%`)**, tổng **`3,195,767,250 VND`** (chiếm **`7.75%`** tổng giá trị mua dương).
 
-### 7.7. Q7 — Phân bố gian lận theo khung giờ và địa điểm (`S2-07` / `SCRUM-31` — TV2)
-- **Định nghĩa & mốc kiểm chứng `S2-01`:** Phân tích đồng thời khung giờ và địa điểm (`Merchant City`) của các giao dịch gian lận kèm tỷ lệ trên tổng lượt thử trong cùng khung giờ. Trên `S2-01`, kỳ vọng `5/5` gian lận tập trung tại **giờ `21`** (`4` ở `Seattle`, `1` ở `Austin`) trên tổng `9` attempt của giờ `21` (`55.56%`).
-- **Kết quả triển khai & số liệu tập gốc:** `[TODO: Ghép kết quả, bảng ma trận giờ × địa điểm và nhận xét từ TV2 (SCRUM-31)]`
+### 7.7. Q7 — Phân bố gian lận theo khung giờ và địa điểm (`S2-07` / `SCRUM-31` — TV2, PR #16 & #17)
+- **Phương pháp (`spark/batch/q7_q9_fraud_users.py`, chi tiết tại `docs/analytics-S2-05-S2-07.md`):** Dùng cờ độc lập `is_fraud` trên bảng `transaction_results` (`18` cột) để tổng hợp theo đủ `24` khung giờ (`q7_fraud_by_hour.csv`), cặp `(giờ, thành phố)`, `merchant` và `(giờ, merchant)`, đối chiếu tỷ lệ chung `overall_fraud_rate_pct` với ngưỡng cỡ mẫu `FRAUD_MIN_ATTEMPTS` (mặc định `20`).
+- **Kiểm chứng logic trên `S2-01`:** `5/5` gian lận tập trung tại **giờ `21`** (`4` ở `Seattle`, `1` ở `Austin`) trên tổng `9` giao dịch giờ `21` (`55.56%`); theo merchant: `9001` (`4/26 = 15.38%`), `9004` (`1/1`), `9002` (`0/23`), `9003` (`0/4`).
+- **Kết quả thực nghiệm trên tập dữ liệu gốc (`27 / 19,963` giao dịch, `overall_fraud_rate_pct = 0.1353%`):**
+
+| Khung giờ | Tổng lượt thử (`attempt_count`) | Số vụ `fraud` | Tỷ lệ fraud theo giờ | Ghi chú |
+| :---: | ---: | ---: | ---: | :--- |
+| **`15`** | `71` | `4` | **`5.63%`** | Tỷ lệ cao nhất toàn ngày (cỡ mẫu trung bình) |
+| `08` | `188` | `2` | `1.06%` | Vượt mức chung `0.14%` |
+| `11` | `387` | `4` | `1.03%` | Vượt mức chung |
+| `07` | `573` | `4` | `0.70%` | Vượt mức chung |
+| `14` | `379` | `2` | `0.53%` | Vượt mức chung |
+| **`09`** | `970` | **`5`** | `0.52%` | **Số vụ fraud nhiều nhất** |
+| `12` / `10` / `16` / `13` | `390` / `391` / `618` / `3,104` | `2` / `1` / `1` / `2` | `0.51%` / `0.26%` / `0.16%` / `0.06%` | Rải rác ban ngày |
+| **`06`** *(giờ đông nhất)* | **`9,255`** | **`0`** | **`0.00%`** | Khung cao điểm nhưng không có gian lận |
+
+- **Nhận xét giờ × địa điểm & merchant:** Toàn bộ **`27/27` vụ gian lận đều rơi vào ban ngày `07:00–16:59`** (giờ `06` đông nhất với `9,255` lượt thử nhưng **`0` fraud**). Kênh `ONLINE` chiếm **`15/27` vụ** trải đều trên `9` khung giờ; phần còn lại nằm tại `Corona`, `Claremont`, `Upland` (mỗi nơi `3`), `Chula Vista`, `Pasadena`, `La Verne` (mỗi nơi `1`). Mỗi cặp `(giờ, thành phố)` có tối đa `2` vụ nên chưa đủ cỡ mẫu để kết luận điểm nóng riêng cho từng cặp đơn lẻ; ở cấp merchant (đối chiếu nhất quán với Q4 mục 7.4), `7` merchant đủ mẫu `≥ 20` có tỷ lệ vượt baseline, cao nhất là `-8566951830324093739` (`3/30 = 10.00%`) và `1715299929786123066` (`3/52 = 5.77%`).
 
 ### 7.8. Q8 — So sánh hành vi giao dịch ngày trong tuần và cuối tuần (`S2-08` / `SCRUM-32`)
 - **Phương pháp (`spark/batch/q8_weekday_weekend_analytics.py`, chi tiết tại `docs/analytics-S2-08-q8.md`):** Phân loại `weekday` (Thứ 2–Thứ 6) và `weekend` (Thứ 7–Chủ nhật) theo ngày giao dịch gốc; **chuẩn hóa theo số ngày dương lịch thực tế xuất hiện (`observed_days`)** để loại bỏ sai lệch tỷ lệ `5 ngày : 2 ngày` khi so sánh tổng thô.
@@ -351,9 +383,16 @@ python spark/batch/extended_analytics.py --engine python --silver-path data/samp
 
 - **Nhận xét:** Kết quả tập gốc cho thấy giá trị thực sự của việc chuẩn hóa theo số ngày quan sát: nếu so sánh tổng thô, cuối tuần trông thấp hơn tới `~59.5%`, nhưng trên thực tế bình quân mỗi ngày cuối tuần của `User 0` lại **nhỉnh hơn nhẹ** ngày trong tuần cả về tần suất (**`+1.94%`** GD/ngày) lẫn doanh số (**`+0.76%`** VNĐ/ngày), với quy mô giỏ hàng gần như không đổi (`~2.0` triệu VNĐ/GD).
 
-### 7.9. Q9 — Phân bố gian lận và lỗi giao dịch theo khách hàng (`S2-07` / `SCRUM-31` — TV2)
-- **Định nghĩa & mốc kiểm chứng `S2-01`:** Tổng hợp theo `User` giữ nguyên cả hai cờ nguyên bản (`Is Fraud?` và `Errors?`, mỗi attempt đếm đúng một lần cho từng cờ để không bỏ sót bản ghi vừa fraud vừa lỗi POS). Trên `S2-01`, kỳ vọng User `104` có `5` fraud + `1` raw POS error, User `102` có `2` raw POS error, trung bình toàn tập là `1.25` fraud và `0.75` POS error mỗi user.
-- **Kết quả triển khai & số liệu tập gốc:** `[TODO: Ghép kết quả phân bố theo User và nhận xét từ TV2 (SCRUM-31)]`
+### 7.9. Q9 — Phân bố gian lận và lỗi giao dịch theo khách hàng (`S2-07` / `SCRUM-31` — TV2, PR #16 & #17)
+- **Phương pháp (`spark/batch/q7_q9_fraud_users.py` → `q9_user_distribution.csv`, `q9_summary.csv`):** Tổng hợp theo `user_id` giữ đồng thời hai cờ độc lập `is_fraud` và `has_pos_error` (mỗi bản ghi mang cả hai cờ được đếm 1 lần ở mỗi cờ và ghi nhận thêm cột `fraud_and_error_count`). Phân biệt rõ `3` đại lượng trung bình: `mean_fraud_per_user` (số vụ/user), `overall_fraud_rate_pct` (tỷ lệ chung toàn tập — dùng làm chuẩn gắn nhãn `ABNORMAL_REVIEW` để tránh bị lệch bởi user ít giao dịch) và `mean_user_fraud_rate_pct` (trung bình cộng tỷ lệ của từng user).
+- **Kiểm chứng logic trên `S2-01` (`4` user, `54` attempt):** User `104` có `5` fraud + `1` raw POS error (có giao dịch trùng cả hai cờ), User `102` có `2` raw POS error → trung bình `1.25` fraud và `0.75` lỗi/user; tỷ lệ chung `overall`: `9.26%` fraud / `5.56%` lỗi (vs trung bình theo user `9.62%` / `5.26%`). Ở `--min-attempts 5`, User `102` (`13.33%`) và User `104` (`7.69%`) vượt tỷ lệ lỗi chung `5.56%`.
+- **Kết quả thực nghiệm trên tập dữ liệu gốc (`User 0`):**
+
+| `user_id` | Tổng lượt thử (`attempt_count`) | Gian lận (`fraud_count`) | Lỗi POS (`raw_error_count`) | Trùng cả 2 cờ (`fraud_and_error_count`) |
+| :---: | ---: | ---: | ---: | ---: |
+| **`0`** | `19,963` | `27` (`0.1353%`) | `574` (`2.8753%`) | `0` |
+
+- **Nhận xét & giới hạn:** Tập gốc chỉ có duy nhất **`1` chủ thẻ (`User 0`)**, nên tỷ lệ của User 0, `overall_*_rate_pct` và `mean_user_*_rate_pct` trùng nhau hoàn toàn và **không thể so sánh hay phân nhóm khách hàng rủi ro cao** trên tập gốc. Tuy nhiên thuật toán đã được kiểm chứng đầy đủ trên tập đa người dùng `S2-01` (`4` user) và sẵn sàng vận hành ngay khi nạp dữ liệu nhiều chủ thẻ.
 
 ### 7.10. Q10 — Đề xuất tối ưu hóa hệ thống xử lý và vận hành kinh doanh (`S2-09` / `SCRUM-33`)
 
@@ -371,9 +410,9 @@ python spark/batch/extended_analytics.py --engine python --silver-path data/samp
 1. **Siết kiểm soát theo kênh `ONLINE` và nhóm merchant bất thường (từ Q4 & Q6):**
    - Trên tập gốc, **`ONLINE`** vừa là nguồn rủi ro gian lận lớn nhất đủ mẫu (`1.14%` — gấp **8.4 lần** baseline `0.14%`, chiếm `55.6%` tổng vụ fraud) vừa chiếm tỷ trọng quá cỡ trong giao dịch giá trị lớn (`26.28%` số GD vượt `P95` dù chỉ chiếm `6.5%` tổng GD).
    - **Hành động:** Áp dụng xác thực bổ sung động (**3DS / OTP step-up**) ưu tiên cho giao dịch **`ONLINE` ≥ `P95` (`4.36` triệu VNĐ)** và đưa **`7` merchant `ABNORMAL_REVIEW`** (đặc biệt `-8566951830324093739` `10.00%` và `1715299929786123066` `5.77%`) vào danh sách giám sát trọng điểm; đồng thời áp ngưỡng cỡ mẫu tối thiểu (`min_tx_threshold ≥ 20`) để tránh khóa nhầm các điểm bán ít giao dịch (`1/1`, `3/3`).
-2. **Dự phòng năng lực xử lý và cảnh báo theo bối cảnh khung giờ (từ Q1, Q6, Q8):**
-   - Khối lượng tập trung cao nhất ở **giờ `06`** (`45.91%` GD, `z = +4.48`) và giao dịch giá trị lớn (`P95`) tập trung ở **giờ `20`** (`22.54%`), **giờ `06`** (`21.90%`) và **giờ `19`** (`9.29%`), trong khi mức chi tiêu bình quân ngày cuối tuần thậm chí nhỉnh hơn ngày thường (`+1.94%` lượt/ngày, `+0.76%` VNĐ/ngày).
-   - **Hành động:** Không cắt giảm năng lực hệ thống vào cuối tuần; chạy lịch bảo trì / Airflow Batch Gold vào khung thấp điểm **`02:00–04:00`** (thay vì sát cao điểm `06:00`) khi mở rộng lên nhiều khách hàng thực tế, và gắn quy tắc cảnh báo kép theo giờ + tần suất Q5 + lịch sử khách hàng Q9 (`[TODO: bổ sung điểm nhấn cụ thể sau khi ghép Q5/Q7/Q9 từ TV2]`).
+2. **Dự phòng năng lực xử lý và cảnh báo theo bối cảnh khung giờ & tần suất (từ Q1, Q5, Q6, Q7, Q8):**
+   - Khối lượng tập trung cao nhất ở **giờ `06`** (`45.91%` GD, `z = +4.48`) nhưng **`0` vụ gian lận** (Q7), trong khi toàn bộ **`27/27` vụ gian lận rơi vào khung `07:00–16:59`** (đỉnh số vụ ở giờ `09` và đỉnh tỷ lệ `5.63%` ở giờ `15`). Giao dịch lớn `P95` tập trung ở giờ `20` (`22.54%`), giờ `06` (`21.90%`) và giờ `19` (`9.29%`); cuối tuần bình quân chi tiêu ngày nhỉnh hơn ngày thường (`+1.94%` lượt/ngày, `+0.76%` VNĐ/ngày). Đồng thời `46/54` chuỗi tần suất cao 5 phút (Q5) rơi vào giờ `13` (thói quen giờ nghỉ trưa của User 0).
+   - **Hành động:** Không cắt giảm hạ tầng vào cuối tuần và tách lịch bảo trì / Airflow Batch Gold vào khung thấp điểm **`02:00–04:00`** khi mở rộng nhiều khách hàng; kết hợp cảnh báo Q5 (tinh chỉnh nhanh bằng biến `.env` `Q5_WINDOW_MINUTES`, `Q5_MIN_TRANSACTIONS`) với bối cảnh giờ/kênh (`ONLINE`, khung `07:00–16:59`) và hồ sơ `user_id` (Q9) để giảm báo động giả do thói quen mua sắm trưa.
 3. **Tách riêng giám sát lỗi thiết bị POS khỏi cảnh báo gian lận (từ Q4):**
    - Tại `La Verne`, tỷ lệ gian lận gần như bằng `0` (`0.01%`) nhưng phát sinh tới **`329/574` (`57.3%`) lỗi POS** toàn tập. Việc tách riêng luồng theo dõi `POS_ERROR` theo merchant/địa điểm giúp đội vận hành chủ động bảo trì máy POS hoặc hỗ trợ khách hàng (PIN/hạn mức) mà không làm nhiễu đội chống gian lận.
 4. **Phân tầng chiến lược đối tác Merchant (từ Q2 & Q3):**
