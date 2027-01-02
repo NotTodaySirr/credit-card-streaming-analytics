@@ -44,3 +44,27 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit \
 - `q7_q9_fraud_users.py` reports fraud by hour, city and merchant, and fraud and POS errors by User.
 
 Both write separate CSVs under `${HDFS_GOLD_DIR}/analytics/`. Settings, commands and results are in [the S2-05 and S2-07 guide](../../docs/analytics-S2-05-S2-07.md).
+
+### Sprint 2 Analytics — `SCRUM-30` (`S2-06`: Q2 & Q6) and `SCRUM-32` (`S2-08`: Q8)
+Outputs separate UTF-8 CSVs under `${HDFS_GOLD_DIR}/analytics/` without modifying `merchant_totals.csv`:
+- `q2_q6_city_large_analytics.py` → `q2_city_ranking.csv`, `q2_geo_coverage.csv`, `q6_large_summary.csv`, `q6_large_by_hour.csv`, `q6_large_by_city.csv`, `q6_large_by_hour_city.csv`
+- `q8_weekday_weekend_analytics.py` → `q8_weekday_vs_weekend.csv`, `q8_comparison_summary.csv`
+
+```bash
+# Offline Python unit tests (no Docker cluster required)
+python -m unittest tests/test_s2_06_q2_q6.py tests/test_s2_08_q8.py -v
+
+# PySpark 3.5.4 parity test inside spark-master
+docker exec odap-spark-master /opt/spark/bin/spark-submit \
+  --master local[*] \
+  /opt/tests/test_spark_s2_06_s2_08.py
+
+# Run on live HDFS Silver Parquet
+docker exec odap-spark-master /opt/spark/bin/spark-submit \
+  --master spark://spark-master:7077 \
+  /opt/spark-apps/batch/q2_q6_city_large_analytics.py --engine spark
+
+docker exec odap-spark-master /opt/spark/bin/spark-submit \
+  --master spark://spark-master:7077 \
+  /opt/spark-apps/batch/q8_weekday_weekend_analytics.py --engine spark
+```
