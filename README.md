@@ -104,9 +104,10 @@ Provisioned in `S1-06` under `HDFS_BASE_DIR=/credit_card`:
 | :--- | :--- | :--- | :--- |
 | `/credit_card/silver` | Valid, cleaned transactions in VND (`dd/mm/yyyy`, `hh:mm:ss`) | TV2 (`S1-09`) | TV3 (`S1-12`) |
 | `/credit_card/quarantine` | Fraud (`Is Fraud? = Yes`), error, or malformed records | TV2 (`S1-08`, `S1-09`) | TV2 / TV3 (reconciliation & extended fraud rate) |
-| `/credit_card/transaction_results` | User, card, time and result (`SUCCESS`/`FRAUD`/`POS_ERROR`) of each transaction | TV2 (`S1-09`) | TV3 / TV4 (analysis) |
+| `/credit_card/transaction_results` | Every valid transaction before filtering: User, card, time, merchant, USD amount, result and separate fraud / POS error flags | TV2 (`S1-09`) | TV3 / TV4 (analysis) |
 | `/credit_card/fx_rates` | Daily USD/VND exchange rates (value, date, source) | TV2 (`S1-07`) | TV2 (`S1-09`), TV1 (`S1-13`) |
 | `/credit_card/gold` | Aggregated merchant UTF-8 CSVs with header (day/month/year) | TV3 (`S1-12`) | TV4 (`S1-14`), TV1 (`S1-13`) |
+| `/credit_card/gold/analytics` | Q5, Q7 and Q9 CSVs: user bursts, fraud by hour / city / merchant, fraud and POS errors by User ([guide and columns](docs/analytics-S2-05-S2-07.md)) | TV2 (`S2-05`, `S2-07`) | TV3 (report), TV4 (Power BI) |
 | `/credit_card/checkpoints` | Spark Structured Streaming checkpoints | TV2 (`S1-09`) | Spark Streaming restart recovery |
 
 ---

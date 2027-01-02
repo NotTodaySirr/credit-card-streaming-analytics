@@ -39,6 +39,12 @@ docker exec odap-spark-master /opt/spark/bin/spark-submit \
   /opt/spark-apps/batch/aggregate_merchant_totals.py
 ```
 
+### Sprint 2 analytics — `S2-05` (Q5) and `S2-07` (Q7, Q9)
+- `q5_user_bursts.py` finds bursts of successful transactions per User in an admin-set window.
+- `q7_q9_fraud_users.py` reports fraud by hour, city and merchant, and fraud and POS errors by User.
+
+Both write separate CSVs under `${HDFS_GOLD_DIR}/analytics/`. Settings, commands and results are in [the S2-05 and S2-07 guide](../../docs/analytics-S2-05-S2-07.md).
+
 ### Optional Extended Analytics (`S1-20` / `SCRUM-33` — Q1, Q3, Q4)
 Outputs separate CSVs under `${HDFS_GOLD_DIR}/analytics/` (`hourly_transactions.csv`, `merchant_ranking.csv`, `fraud_rate_by_city.csv`, `fraud_rate_by_merchant.csv`) without affecting `merchant_totals.csv`:
 - **Q1 (`hourly_transactions.csv`):** Full `00–23` hour series with `z_score_count`, `is_peak_hour`, and `is_abnormal_hour` (`|z_score| >= --anomaly-z-threshold`, default `2.0`).

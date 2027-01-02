@@ -45,7 +45,7 @@ def prepare_events(rows, load_rate):
         outcome, attempt = silver.examine(row.value)
         if attempt is None:
             continue
-        result = attempt[-1]
+        result = attempt.result
         amount = None
         if result == "SUCCESS":
             if rate is None:
